@@ -19,17 +19,19 @@ struct SpendingView: View {
     }
 
     private func content(at now: Date) -> some View {
-        let anchor = selectedAnchor ?? now
+        let periodCalendar = SpendingDate.periodCalendar(basedOn: calendar)
+        let currentDate = SpendingDate.canonicalDate(from: now, calendar: calendar)
+        let anchor = selectedAnchor ?? currentDate
         let summary = PeriodSpendingCalculator.summary(
             records: expenses.map(\.spendingRecord),
             period: selectedPeriod,
             containing: anchor,
-            calendar: calendar
+            calendar: periodCalendar
         )
         let currentInterval = PeriodSpendingCalculator.interval(
             for: selectedPeriod,
-            containing: now,
-            calendar: calendar
+            containing: currentDate,
+            calendar: periodCalendar
         )
         let isCurrentPeriod = summary.interval.start >= currentInterval.start
         let expensesByID = Dictionary(uniqueKeysWithValues: expenses.map { ($0.id, $0) })
@@ -40,7 +42,7 @@ struct SpendingView: View {
                 Section {
                     InsightCard(
                         selectedPeriod: $selectedPeriod,
-                        periodTitle: periodTitle(for: summary),
+                        periodTitle: SpendingDate.periodTitle(for: summary, calendar: calendar),
                         amount: CurrencyAmount.formatted(
                             minorUnits: summary.totalMinorUnits,
                             profile: currency
@@ -138,37 +140,24 @@ struct SpendingView: View {
         .background(.bar)
     }
 
-    private func periodTitle(for summary: PeriodSpendingSummary) -> String {
-        switch summary.period {
-        case .week:
-            let formatter = DateIntervalFormatter()
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .none
-            return formatter.string(
-                from: summary.interval.start,
-                to: summary.interval.end.addingTimeInterval(-1)
-            )
-        case .month:
-            return summary.interval.start.formatted(.dateTime.month(.wide).year())
-        }
-    }
-
     private func movePeriod(
         by offset: Int,
         from summary: PeriodSpendingSummary,
         now: Date
     ) {
+        let periodCalendar = SpendingDate.periodCalendar(basedOn: calendar)
+        let currentDate = SpendingDate.canonicalDate(from: now, calendar: calendar)
         guard let target = PeriodSpendingCalculator.shiftedAnchor(
             from: summary.interval,
             period: selectedPeriod,
             by: offset,
-            calendar: calendar
+            calendar: periodCalendar
         ) else { return }
 
         let currentInterval = PeriodSpendingCalculator.interval(
             for: selectedPeriod,
-            containing: now,
-            calendar: calendar
+            containing: currentDate,
+            calendar: periodCalendar
         )
         withAnimation {
             selectedAnchor = target >= currentInterval.start ? nil : target

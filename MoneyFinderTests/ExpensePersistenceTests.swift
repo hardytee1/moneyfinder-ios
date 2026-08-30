@@ -45,4 +45,52 @@ final class ExpensePersistenceTests: XCTestCase {
         XCTAssertEqual(edited.categoryRawValue, "food")
         XCTAssertEqual(edited.note, "")
     }
+
+    @MainActor
+    func testLegacyTimestampIsCanonicalizedOnlyOnce() throws {
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: Expense.self, configurations: configuration)
+        let context = container.mainContext
+        var eastCalendar = Calendar(identifier: .gregorian)
+        eastCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Makassar"))
+        let originalDate = try XCTUnwrap(
+            eastCalendar.date(from: DateComponents(year: 2026, month: 8, day: 1, hour: 0))
+        )
+        let expense = Expense(
+            amountMinorUnits: 4_500,
+            currencyCode: "USD",
+            currencyFractionDigits: 2,
+            occurredAt: originalDate
+        )
+        context.insert(expense)
+        try context.save()
+
+        let suiteName = "SpendingDateMigrationTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        SpendingDateMigration.runIfNeeded(
+            in: context,
+            defaults: defaults,
+            calendar: eastCalendar
+        )
+        let canonicalDate = expense.occurredAt
+
+        // Simulate termination after the store save but before the UserDefaults marker write.
+        defaults.removePersistentDomain(forName: suiteName)
+        var farEastCalendar = Calendar(identifier: .gregorian)
+        farEastCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
+        SpendingDateMigration.runIfNeeded(
+            in: context,
+            defaults: defaults,
+            calendar: farEastCalendar
+        )
+
+        XCTAssertEqual(expense.occurredAt, canonicalDate)
+        let components = SpendingDate.periodCalendar(basedOn: farEastCalendar)
+            .dateComponents([.year, .month, .day], from: expense.occurredAt)
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 8)
+        XCTAssertEqual(components.day, 1)
+    }
 }

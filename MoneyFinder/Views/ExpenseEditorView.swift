@@ -19,7 +19,9 @@ struct ExpenseEditorView: View {
         _amountText = State(initialValue: expense.map {
             CurrencyAmount.editableString(minorUnits: $0.amountMinorUnits, profile: profile)
         } ?? "")
-        _occurredOn = State(initialValue: expense?.occurredAt ?? .now)
+        _occurredOn = State(initialValue: expense.map {
+            SpendingDate.pickerDate(from: $0.occurredAt)
+        } ?? .now)
     }
 
     private var currency: CurrencyProfile {
@@ -57,7 +59,7 @@ struct ExpenseEditorView: View {
                     DatePicker(
                         "Date",
                         selection: $occurredOn,
-                        in: ...Date.now,
+                        in: ...SpendingDate.endOfToday(),
                         displayedComponents: .date
                     )
                 } footer: {
@@ -91,7 +93,7 @@ struct ExpenseEditorView: View {
     private func save() {
         do {
             let minorUnits = try CurrencyAmount.parseMinorUnits(amountText, profile: currency)
-            let normalizedDate = Calendar.autoupdatingCurrent.startOfDay(for: occurredOn)
+            let normalizedDate = SpendingDate.canonicalDate(from: occurredOn)
 
             if let expense {
                 expense.amountMinorUnits = minorUnits

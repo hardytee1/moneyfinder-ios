@@ -16,9 +16,7 @@ struct ExpenseRow: View {
     }
 
     private var formattedDate: String {
-        expense.occurredAt.formatted(
-            .dateTime.weekday(.abbreviated).month(.abbreviated).day().year()
-        )
+        SpendingDate.formattedDate(expense.occurredAt)
     }
 
     var body: some View {

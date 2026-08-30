@@ -127,6 +127,35 @@ final class PeriodSpendingCalculatorTests: XCTestCase {
         XCTAssertEqual(nextMonth, try date("2024-03-01T00:00:00Z"))
     }
 
+    func testCanonicalSpendingDateKeepsItsCalendarDayAcrossTimeZones() throws {
+        var eastCalendar = calendar
+        eastCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Makassar"))
+        let selectedDate = try XCTUnwrap(
+            eastCalendar.date(from: DateComponents(year: 2026, month: 8, day: 1, hour: 9))
+        )
+        let canonicalDate = SpendingDate.canonicalDate(
+            from: selectedDate,
+            calendar: eastCalendar
+        )
+
+        var westCalendar = calendar
+        westCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let pickerDate = SpendingDate.pickerDate(
+            from: canonicalDate,
+            calendar: westCalendar
+        )
+        let pickerComponents = westCalendar.dateComponents([.year, .month, .day], from: pickerDate)
+        let storedComponents = SpendingDate.periodCalendar(basedOn: westCalendar)
+            .dateComponents([.year, .month, .day], from: canonicalDate)
+
+        XCTAssertEqual(pickerComponents.year, 2026)
+        XCTAssertEqual(pickerComponents.month, 8)
+        XCTAssertEqual(pickerComponents.day, 1)
+        XCTAssertEqual(storedComponents.year, 2026)
+        XCTAssertEqual(storedComponents.month, 8)
+        XCTAssertEqual(storedComponents.day, 1)
+    }
+
     private func record(amount: Int64, date: Date) -> SpendingRecord {
         SpendingRecord(
             id: UUID(),

@@ -10,6 +10,7 @@ struct RootView: View {
         SpendingView()
             .tint(.teal)
             .task {
+                SpendingDateMigration.runIfNeeded(in: modelContext)
 #if DEBUG
                 DebugPreviewDataSeeder.seedIfRequested(in: modelContext)
 #endif

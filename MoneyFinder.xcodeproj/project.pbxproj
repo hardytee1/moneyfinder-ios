@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B00000000000000000000001 /* MoneyFinderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000001 /* MoneyFinderApp.swift */; };
+		B00000000000000000000002 /* SpendingDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000002 /* SpendingDate.swift */; };
 		B00000000000000000000003 /* Expense.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000003 /* Expense.swift */; };
 		B00000000000000000000004 /* CurrencyAmount.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000004 /* CurrencyAmount.swift */; };
 		B00000000000000000000005 /* PeriodSpendingCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000005 /* PeriodSpendingCalculator.swift */; };
@@ -39,6 +40,7 @@
 
 /* Begin PBXFileReference section */
 		F00000000000000000000001 /* MoneyFinderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFinderApp.swift; sourceTree = "<group>"; };
+		F00000000000000000000002 /* SpendingDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendingDate.swift; sourceTree = "<group>"; };
 		F00000000000000000000003 /* Expense.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Expense.swift; sourceTree = "<group>"; };
 		F00000000000000000000004 /* CurrencyAmount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmount.swift; sourceTree = "<group>"; };
 		F00000000000000000000005 /* PeriodSpendingCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodSpendingCalculator.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 		A00000000000000000000013 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				F00000000000000000000002 /* SpendingDate.swift */,
 				F00000000000000000000003 /* Expense.swift */,
 				F00000000000000000000004 /* CurrencyAmount.swift */,
 			);
@@ -261,6 +264,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00000000000000000000001 /* MoneyFinderApp.swift in Sources */,
+				B00000000000000000000002 /* SpendingDate.swift in Sources */,
 				B00000000000000000000003 /* Expense.swift in Sources */,
 				B00000000000000000000004 /* CurrencyAmount.swift in Sources */,
 				B00000000000000000000005 /* PeriodSpendingCalculator.swift in Sources */,

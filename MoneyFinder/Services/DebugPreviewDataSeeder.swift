@@ -29,7 +29,7 @@ enum DebugPreviewDataSeeder {
                     amountMinorUnits: majorAmounts[index] * scale,
                     currencyCode: currency.code,
                     currencyFractionDigits: currency.fractionDigits,
-                    occurredAt: calendar.startOfDay(for: day)
+                    occurredAt: SpendingDate.canonicalDate(from: day, calendar: calendar)
                 )
             )
         }
