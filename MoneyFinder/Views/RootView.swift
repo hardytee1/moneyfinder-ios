@@ -1,0 +1,23 @@
+import SwiftData
+import SwiftUI
+
+struct RootView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(ReminderManager.self) private var reminderManager
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        SpendingView()
+            .tint(.teal)
+            .task {
+#if DEBUG
+                DebugPreviewDataSeeder.seedIfRequested(in: modelContext)
+#endif
+                await reminderManager.restoreScheduleIfNeeded()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
+                Task { await reminderManager.refreshAuthorizationStatus() }
+            }
+    }
+}
