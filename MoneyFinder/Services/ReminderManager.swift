@@ -106,7 +106,7 @@ final class ReminderManager {
     private func scheduleDailyReminder() async throws {
         let content = UNMutableNotificationContent()
         content.title = "Quick spending check-in"
-        content.body = "Log today’s food and drink spending while it’s still fresh."
+        content.body = "Log today’s spending while it’s still fresh."
         content.sound = .default
 
         let components = ReminderSchedule.dailyComponents()

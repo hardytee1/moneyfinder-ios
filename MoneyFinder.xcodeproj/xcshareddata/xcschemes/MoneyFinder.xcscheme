@@ -53,6 +53,9 @@
                ReferencedContainer = "container:MoneyFinder.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference skipped="NO" parallelizable="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="QA000000000000000000000C" BuildableName="MoneyFinderUITests.xctest" BlueprintName="MoneyFinderUITests" ReferencedContainer="container:MoneyFinder.xcodeproj"/>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -7,7 +7,10 @@ struct SpendingView: View {
     @State private var selectedPeriod: InsightPeriod = .week
     @State private var selectedAnchor: Date?
     @State private var editorPresentation: ExpenseEditorPresentation?
-    @State private var appliedDebugPresentation = false
+    @State private var showsSettings = false
+    @State private var pendingDeletion: Expense?
+    @State private var deletionError: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let calendar = Calendar.autoupdatingCurrent
     private let currency = AppCurrency.current()
@@ -37,107 +40,115 @@ struct SpendingView: View {
         let expensesByID = Dictionary(uniqueKeysWithValues: expenses.map { ($0.id, $0) })
         let visibleExpenses = summary.records.compactMap { expensesByID[$0.id] }
 
-        return NavigationStack {
-            List {
-                Section {
-                    InsightCard(
-                        selectedPeriod: $selectedPeriod,
-                        periodTitle: SpendingDate.periodTitle(for: summary, calendar: calendar),
-                        amount: CurrencyAmount.formatted(
-                            minorUnits: summary.totalMinorUnits,
-                            profile: currency
-                        ),
-                        entryCount: summary.records.count,
-                        isCurrentPeriod: isCurrentPeriod,
-                        movePrevious: { movePeriod(by: -1, from: summary, now: now) },
-                        moveNext: { movePeriod(by: 1, from: summary, now: now) }
-                    )
-                }
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+        return List {
+            Section {
+                InsightCard(
+                    selectedPeriod: $selectedPeriod,
+                    periodTitle: SpendingDate.periodTitle(for: summary, calendar: calendar),
+                    amount: visibleExpenses.isEmpty
+                        ? CurrencyAmount.formatted(minorUnits: 0, profile: currency)
+                        : CurrencySpendingTotals.summarize(visibleExpenses).map {
+                            CurrencyAmount.formatted(minorUnits: $0.minorUnits, profile: $0.profile)
+                        }.joined(separator: "\n"),
+                    entryCount: summary.records.count,
+                    isCurrentPeriod: isCurrentPeriod,
+                    movePrevious: { movePeriod(by: -1, from: summary, now: now) },
+                    moveNext: { movePeriod(by: 1, from: summary, now: now) }
+                )
+            }
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
 
-                Section("Entries") {
-                    if visibleExpenses.isEmpty {
-                        ContentUnavailableView {
-                            Label("No spending here", systemImage: "fork.knife.circle")
-                        } description: {
-                            Text("Add food and drinks spending for this \(selectedPeriod.title.lowercased()).")
+            Section("Entries") {
+                if visibleExpenses.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Spending", systemImage: "list.bullet.rectangle")
+                    } description: {
+                        Text(
+                            "There are no entries for this \(selectedPeriod.title.lowercased()). Log spending from the main screen, or choose another period."
+                        )
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                } else {
+                    ForEach(visibleExpenses) { expense in
+                        Button {
+                            edit(expense)
+                        } label: {
+                            ExpenseRow(expense: expense)
                         }
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                    } else {
-                        ForEach(visibleExpenses) { expense in
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens this entry for editing")
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
                             Button {
                                 edit(expense)
                             } label: {
-                                ExpenseRow(expense: expense)
+                                Label("Edit", systemImage: "pencil")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Opens this entry for editing")
-                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                                Button {
-                                    edit(expense)
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
-                                }
-                                .tint(.teal)
+                            .tint(.accentColor)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                pendingDeletion = expense
+                            } label: {
+                                Label("Delete", systemImage: "trash")
                             }
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    delete(expense)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
+                        }
+                        .contextMenu {
+                            Button("Edit Spending", systemImage: "pencil") { edit(expense) }
+                            Button("Delete Spending", systemImage: "trash", role: .destructive) {
+                                pendingDeletion = expense
                             }
                         }
                     }
                 }
+            }
 
-                Section("Reminder") {
-                    ReminderControlView()
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Food & drinks")
-            .safeAreaInset(edge: .bottom) {
-                addButton
-            }
-            .sheet(item: $editorPresentation) { presentation in
-                ExpenseEditorView(expense: presentation.expense)
-            }
-            .onChange(of: selectedPeriod) {
-                withAnimation { selectedAnchor = nil }
-            }
-            .onAppear {
-#if DEBUG
-                if !appliedDebugPresentation,
-                   ProcessInfo.processInfo.arguments.contains("-showAddExpense") {
-                    appliedDebugPresentation = true
-                    addExpense()
-                }
-#endif
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Insights")
+        .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                    .accessibilityIdentifier("showSettings")
             }
         }
-    }
-
-    private var addButton: some View {
-        Button(action: addExpense) {
-            Label("Add spending", systemImage: "plus")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 3)
+        .sheet(item: $editorPresentation) { presentation in
+            ExpenseEditorView(expense: presentation.expense)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 14))
-        .controlSize(.large)
-        .tint(.teal)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(.bar)
+        .sheet(isPresented: $showsSettings) {
+            SpendingSettingsView()
+        }
+        .confirmationDialog(
+            "Delete this spending entry?",
+            isPresented: Binding(
+                get: { pendingDeletion != nil },
+                set: { if !$0 { pendingDeletion = nil } }
+            ), titleVisibility: .visible, presenting: pendingDeletion
+        ) { expense in
+            Button("Delete Spending", role: .destructive) { delete(expense) }
+            Button("Cancel", role: .cancel) { pendingDeletion = nil }
+        } message: { expense in
+            Text(
+                "\(CurrencyAmount.formatted(minorUnits: expense.amountMinorUnits, profile: CurrencyProfile(code: expense.currencyCode, fractionDigits: expense.currencyFractionDigits))) on \(SpendingDate.formattedDate(expense.occurredAt)) will be removed."
+            )
+        }
+        .alert(
+            "Couldn’t Delete Spending",
+            isPresented: Binding(
+                get: { deletionError != nil },
+                set: { if !$0 { deletionError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { deletionError = nil }
+        } message: {
+            Text(deletionError ?? "Please try again.")
+        }
+        .onChange(of: selectedPeriod) {
+            selectedAnchor = nil
+        }
     }
 
     private func movePeriod(
@@ -147,25 +158,21 @@ struct SpendingView: View {
     ) {
         let periodCalendar = SpendingDate.periodCalendar(basedOn: calendar)
         let currentDate = SpendingDate.canonicalDate(from: now, calendar: calendar)
-        guard let target = PeriodSpendingCalculator.shiftedAnchor(
-            from: summary.interval,
-            period: selectedPeriod,
-            by: offset,
-            calendar: periodCalendar
-        ) else { return }
+        guard
+            let target = PeriodSpendingCalculator.shiftedAnchor(
+                from: summary.interval,
+                period: selectedPeriod,
+                by: offset,
+                calendar: periodCalendar
+            )
+        else { return }
 
         let currentInterval = PeriodSpendingCalculator.interval(
             for: selectedPeriod,
             containing: currentDate,
             calendar: periodCalendar
         )
-        withAnimation {
-            selectedAnchor = target >= currentInterval.start ? nil : target
-        }
-    }
-
-    private func addExpense() {
-        editorPresentation = ExpenseEditorPresentation(expense: nil)
+        selectedAnchor = target >= currentInterval.start ? nil : target
     }
 
     private func edit(_ expense: Expense) {
@@ -178,6 +185,32 @@ struct SpendingView: View {
             try modelContext.save()
         } catch {
             modelContext.rollback()
+            deletionError = "Your entry is still saved. Please try deleting it again."
+        }
+    }
+}
+
+private struct SpendingSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ReminderControlView()
+                } header: {
+                    Text("Reminders")
+                } footer: {
+                    Text("An optional nudge to log your spending.")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }

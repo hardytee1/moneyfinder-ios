@@ -7,10 +7,10 @@ final class Expense {
     var amountMinorUnits: Int64
     var currencyCode: String
     var currencyFractionDigits: Int
-    // Retained so existing SwiftData stores remain compatible after the UI simplification.
-    // Every new entry is implicitly food and drinks, and neither field is shown in the app.
+    // Keep historical category values when opening an existing store.
     var categoryRawValue: String
     var occurredAt: Date
+    var importFingerprint: String = ""
     var note: String
     var createdAt: Date
 
@@ -26,7 +26,7 @@ final class Expense {
         self.amountMinorUnits = amountMinorUnits
         self.currencyCode = currencyCode
         self.currencyFractionDigits = currencyFractionDigits
-        self.categoryRawValue = "food"
+        self.categoryRawValue = "uncategorized"
         self.occurredAt = occurredAt
         self.note = ""
         self.createdAt = createdAt
