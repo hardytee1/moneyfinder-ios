@@ -118,12 +118,9 @@ struct SpendingView: View {
                 }
             }
 
-            Section("More actions") {
-                Button { showsAdd = true } label: { Label("Add spending", systemImage: "plus.circle") }
-                NavigationLink { ImportInboxView() } label: { Label("Review screenshots", systemImage: "photo") }
-            }
             if !pendingDrafts.isEmpty {
                 Section("Needs review") {
+                    Text("\(pendingDrafts.count) capture\(pendingDrafts.count == 1 ? "" : "s") need attention").font(.subheadline).foregroundStyle(.secondary)
                     ForEach(pendingDrafts) { draft in
                         Button {
                             incomingDraft = draft
@@ -133,20 +130,30 @@ struct SpendingView: View {
                     }
                 }
             }
+            Section("More actions") {
+                Button { showsAdd = true } label: { Label("Add spending", systemImage: "plus.circle") }
+                NavigationLink { ImportInboxView() } label: { Label("Review screenshots", systemImage: "photo") }
+            }
 
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Insights")
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { Button("Add", systemImage: "plus") { showsAdd = true } }
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Button("Manual spending", systemImage: "pencil") { showsAdd = true }
+                    NavigationLink("Import screenshot", destination: ImportInboxView())
+                } label: { Label("Add", systemImage: "plus") }
+                .accessibilityIdentifier("addMenu")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
                     .accessibilityIdentifier("showSettings")
             }
         }
         .navigationDestination(isPresented: $showsAdd) { LogSpendingView() }
-        .navigationDestination(isPresented: $showsSetup) { ImportSetupView() }
+        .navigationDestination(isPresented: $showsSetup) { CaptureOnboardingView() }
         .sheet(item: $incomingDraft, onDismiss: { Task { await reloadPending(); await openIncomingDraft() } }) { ImportReviewView(draft: $0) }
         .task { await reloadPending(); await openIncomingDraft() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await reloadPending(); await openIncomingDraft() } } }
@@ -226,7 +233,9 @@ struct SpendingView: View {
     }
 
     private func openIncomingDraft() async {
-        guard incomingDraft == nil, let id = UserDefaults.standard.string(forKey: "pendingScreenshotImport") else { return }
+        guard incomingDraft == nil,
+              UserDefaults.standard.bool(forKey: CapturePreferences.setupSeenKey),
+              let id = UserDefaults.standard.string(forKey: "pendingScreenshotImport") else { return }
         do {
             if let draft = try await ImportStore.shared.drafts().first(where: { $0.id.uuidString == id }) {
                 incomingDraft = draft

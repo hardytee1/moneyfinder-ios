@@ -5,12 +5,11 @@ struct RootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ReminderManager.self) private var reminderManager
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(CapturePreferences.onboardingKey) private var setupCompleted = false
-    @AppStorage(CapturePreferences.setupStepKey) private var setupStep = 0
+    @AppStorage(CapturePreferences.setupSeenKey) private var setupSeen = false
 
     var body: some View {
         NavigationStack { SpendingView() }
-            .sheet(isPresented: Binding(get: { !setupCompleted }, set: { if $0 == false { setupStep = 0 } })) {
+            .sheet(isPresented: Binding(get: { !setupSeen }, set: { setupSeen = !$0 })) {
                 CaptureOnboardingView()
             }
             .task {

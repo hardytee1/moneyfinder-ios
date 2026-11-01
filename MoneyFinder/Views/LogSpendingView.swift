@@ -33,8 +33,7 @@ struct LogSpendingView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
+        Form {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("What did you spend?")
@@ -146,7 +145,7 @@ struct LogSpendingView: View {
                     if arguments.contains("-showAddExpense") { amountIsFocused = true }
                 }
             #endif
-        }
+        .onAppear { UserDefaults.standard.set(Date.now, forKey: "manualEntryOpenedAt") }
     }
 
     private func save() {

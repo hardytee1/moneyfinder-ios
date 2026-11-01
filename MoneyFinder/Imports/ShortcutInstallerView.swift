@@ -34,13 +34,17 @@ struct AddCaptureShortcutButton: View {
 enum CapturePreferences {
     static let autoSaveKey = "captureAutoSaveEnabled"
     static let onboardingKey = "captureSetupCompleted"
+    static let setupSeenKey = "captureSetupSeen"
     static let setupStepKey = "captureSetupStep"
+    static let testStartedAtKey = "captureTestStartedAt"
+    static let lastCaptureEventKey = "captureLastEvent"
 }
 
 struct CaptureOnboardingView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(CapturePreferences.autoSaveKey) private var autoSave = false
     @AppStorage(CapturePreferences.onboardingKey) private var completed = false
+    @AppStorage(CapturePreferences.setupSeenKey) private var seen = false
     @AppStorage(CapturePreferences.setupStepKey) private var step = 0
     @State private var hasTestedCapture = false
 
@@ -72,14 +76,14 @@ struct CaptureOnboardingView: View {
                 }
                 Spacer()
                 HStack {
-                    Button("Skip for now") { dismiss() }
+                    Button("Skip for now") { seen = true; dismiss() }.accessibilityIdentifier("skipCaptureSetup")
                     Spacer()
                     if step > 0 { Button("Back") { step -= 1 } }
                     Button(step == 4 ? "Finish" : "Next") {
-                        if step < 4 { step += 1 }
-                        else if hasTestedCapture { completed = true; dismiss() }
-                        else { dismiss() }
-                    }.buttonStyle(.borderedProminent)
+                        if step < 4 { step += 1; if step == 4 { UserDefaults.standard.set(Date.now, forKey: CapturePreferences.testStartedAtKey) } }
+                        else if hasTestedCapture { completed = true; seen = true; dismiss() }
+                        else { seen = true; dismiss() }
+                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("captureSetupNext")
                 }
             }
             .padding(24)
@@ -89,6 +93,8 @@ struct CaptureOnboardingView: View {
     }
 
     private func receivedCapture() async -> Bool {
-        (try? await ImportStore.shared.drafts().contains { $0.source == .capture }) ?? false
+        guard let started = UserDefaults.standard.object(forKey: CapturePreferences.testStartedAtKey) as? Date,
+              let event = UserDefaults.standard.object(forKey: CapturePreferences.lastCaptureEventKey) as? Date else { return false }
+        return event > started
     }
 }
