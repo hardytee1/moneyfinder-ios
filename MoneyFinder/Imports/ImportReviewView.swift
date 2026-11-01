@@ -13,6 +13,8 @@ struct ImportReviewView: View {
     @State private var error: String?
     @State private var duplicateAcknowledged = false
     @State private var confirmsDiscard = false
+    @State private var autoSavedExpense: Expense?
+    @State private var showsAdded = false
 
     private var profile: CurrencyProfile? { ImportValidation.profile(draft.currencyCode) }
     private var amount: Int64? {
@@ -93,6 +95,14 @@ struct ImportReviewView: View {
                 }
             }
             .interactiveDismissDisabled()
+            .alert("Added to Insights", isPresented: $showsAdded) {
+                Button("Undo", role: .destructive) { undoAutomaticSave() }
+                Button("Edit") { if let expense = autoSavedExpense { dismiss(); Task { @MainActor in try? await Task.sleep(for: .milliseconds(100)); autoSavedExpense = expense } } }
+                Button("Done", role: .cancel) { dismiss() }
+            } message: {
+                Text("This completed payment was saved automatically. You can edit or undo this entry.")
+            }
+            .sheet(item: $autoSavedExpense) { expense in ExpenseEditorView(expense: expense) }
             .confirmationDialog("Discard this screenshot and draft?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
                     Task {
@@ -132,7 +142,8 @@ struct ImportReviewView: View {
         do {
             if alreadySaved { try await ImportStore.shared.remove(draft.id) }
             else { try await ImportStore.shared.save(draft) }
-            dismiss()
+            autoSavedExpense = try? context.fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.importFingerprint == draft.fingerprint })).first
+            showsAdded = autoSavedExpense != nil
         } catch { self.error = "Couldn’t keep the draft. \(error.localizedDescription)" }
     }
 
@@ -157,6 +168,19 @@ struct ImportReviewView: View {
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+
+    private func undoAutomaticSave() {
+        guard let expense = autoSavedExpense else { return }
+        context.delete(expense)
+        do {
+            try context.save()
+            autoSavedExpense = nil
+            Task { try? await ImportStore.shared.save(draft) }
+            showsAdded = false
+        } catch {
+            self.error = "The saved entry could not be undone. It remains in Insights."
         }
     }
 }
