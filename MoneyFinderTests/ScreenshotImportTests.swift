@@ -229,6 +229,67 @@ final class ScreenshotImportTests: XCTestCase {
     }
 
     @MainActor
+    func testRejectedImageFallsBackToRecognizedTextOnce() async throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("Requires image API errors") }
+        let expected = ScreenshotFields(amount: "125.000", normalizedAmount: "125000", currency: "IDR",
+            merchant: "Sample", dateText: "2026-10-28", category: "food", isPurchase: true)
+        var imageCalls = 0
+        var textCalls = 0
+        let result = try await ScreenshotExtraction.imageOrText(hasText: true) {
+            imageCalls += 1
+            throw LanguageModelError.guardrailViolation(.init(debugDescription: "synthetic image rejection"))
+        } text: {
+            textCalls += 1
+            return expected
+        }
+        XCTAssertEqual(imageCalls, 1)
+        XCTAssertEqual(textCalls, 1)
+        XCTAssertTrue(result.usedTextFallback)
+        let draft = ScreenshotExtraction.applying(result.fields, to: ImportDraft(fingerprint: "synthetic"))
+        XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), 125000)
+        XCTAssertEqual(draft.category, "food")
+    }
+
+    @MainActor
+    func testTextModelRejectionStopsAndDoesNotExposeDebugContents() async throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("Requires image API errors") }
+        let rejection = LanguageModelError.guardrailViolation(.init(debugDescription: "private debug contents"))
+        var textCalls = 0
+        do {
+            _ = try await ScreenshotExtraction.imageOrText(hasText: true) { throw rejection } text: {
+                textCalls += 1
+                throw rejection
+            }
+            XCTFail("Both models declined; no suggestion should be returned")
+        } catch {
+            let message = ScreenshotExtraction.failureMessage(for: error)
+            XCTAssertTrue(message.contains("declined"))
+            XCTAssertFalse(message.contains("private debug contents"))
+        }
+        XCTAssertEqual(textCalls, 1)
+    }
+
+    @MainActor
+    func testMissingOCRAndRateLimitsDoNotTriggerAnotherModelRequest() async throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("Requires image API errors") }
+        let errors: [(Bool, LanguageModelError)] = [
+            (false, .guardrailViolation(.init(debugDescription: "synthetic"))),
+            (true, .rateLimited(.init(resetDate: nil, debugDescription: "synthetic")))
+        ]
+        var textCalls = 0
+        for (hasText, failure) in errors {
+            do {
+                _ = try await ScreenshotExtraction.imageOrText(hasText: hasText) { throw failure } text: {
+                    textCalls += 1
+                    throw failure
+                }
+                XCTFail("Should preserve the failure")
+            } catch { }
+        }
+        XCTAssertEqual(textCalls, 0)
+    }
+
+    @MainActor
     func testLiveImageExtractionOnDevice() async throws {
         guard #available(iOS 27, *), SystemLanguageModel.default.isAvailable else {
             throw XCTSkip("Requires iOS 27 on-device image model")

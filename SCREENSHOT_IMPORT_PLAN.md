@@ -75,3 +75,8 @@ The native installer confirmation, updated setup/image-picker flow, and manual l
 On iOS 27+, the default Apple on-device Foundation Model receives the original image attachment, its orientation, and supporting Vision OCR. iOS 26 retains OCR-to-model extraction. No cloud provider, backend, or bundled third-party model is introduced.
 
 The model interprets source number formatting and returns a normalized numeric total plus transaction fields and category. Code validates numeric range/precision and supported values; it no longer requires exact OCR substrings or rejects all transfers. Unpaid or uncertain transactions retain suggestions with a warning and still require explicit Save. Inferred currency is identified in the review message. Retry extraction fills missing fields while preserving existing review entries, including drafts created by earlier builds.
+
+
+## Recovery when image analysis declines a real document
+
+A private read-only replay on the physical phone reproduced an image-model rejection that the synthetic examples missed. The prompt now specifies factual document transcription without financial decisions or advice. If the image request is declined, exceeds context, or reports unsupported image content/capability, recognized text can be sent once to a fresh default on-device model session. Both requests retain Apple's normal model protections; a text-model rejection stops extraction. Missing OCR, rate limits, cancellation, and other service errors do not start another request. Review identifies text fallback and provides specific failure guidance. Existing edits and the explicit-save requirement remain unchanged.

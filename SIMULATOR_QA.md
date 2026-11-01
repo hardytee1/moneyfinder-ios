@@ -97,3 +97,12 @@ xcodebuild -project MoneyFinder.xcodeproj -scheme MoneyFinder \
 ```
 
 Older pending drafts are not silently overwritten: open one and tap Retry extraction to fill missing fields while retaining existing entries. Back Tap gesture/permissions and locked/background capture remain separate, unverified hardware checks.
+
+
+## Real-document image rejection recovery
+
+A read-only diagnostic replay on the same physical iPhone reproduced the user's failed bank screenshot: the original image request raised `LanguageModelError` with “May contain unsafe content.” A separate OCR-to-model document transcription succeeded. With the clarified factual-transcription prompt, the production image path then returned the expected amount and currency for that same screenshot. The temporary private replay did not save/discard any draft or expense, and its test method, private contents, and diagnostic logging are excluded from the repository.
+
+Durable synthetic coverage now exercises the actual routing helper: one text request after an image rejection; stopping if the text model also declines; no fallback without OCR; no extra request for rate limits; and error messages that omit debug contents. The prior four live synthetic image cases also passed with the revised prompt. All requests use the default Apple on-device model, with its normal protections.
+
+Final recovery verification on the physical phone: all 25 import tests and the retry/draft-reopen UI test passed, including the four live image examples. The temporary private replay was removed before this final run. This was focused verification; the entire unit/UI suite was not repeated for the recovery change. MoneyFinder was then launched normally with the user's existing drafts preserved.
