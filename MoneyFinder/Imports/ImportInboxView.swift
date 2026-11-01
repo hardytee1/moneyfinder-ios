@@ -13,7 +13,7 @@ struct ImportInboxView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink("Set up Back Tap", destination: ImportSetupView())
+                NavigationLink("Set up Capture Finder", destination: CaptureOnboardingView())
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label("Import Screenshot", systemImage: "photo.badge.plus")
                 }.disabled(isLoading)

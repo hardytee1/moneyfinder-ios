@@ -14,6 +14,7 @@ struct SpendingView: View {
     @State private var showsSetup = false
     @State private var incomingDraft: ImportDraft?
     @State private var pendingDrafts: [ImportDraft] = []
+    @AppStorage(CapturePreferences.onboardingKey) private var setupCompleted = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
 
@@ -46,7 +47,7 @@ struct SpendingView: View {
         let visibleExpenses = summary.records.compactMap { expensesByID[$0.id] }
 
         return List {
-            if !UserDefaults.standard.bool(forKey: CapturePreferences.onboardingKey) {
+            if !setupCompleted {
                 Section {
                     Button { showsSetup = true } label: { Label("Set up Capture Finder", systemImage: "hand.tap") }
                 } footer: {
@@ -241,17 +242,15 @@ struct SpendingView: View {
 
 private struct SpendingSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(CapturePreferences.autoSaveKey) private var autoSave = false
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Capture Finder") {
-                    Toggle("Automatically save eligible captures", isOn: Binding(
-                        get: { UserDefaults.standard.bool(forKey: CapturePreferences.autoSaveKey) },
-                        set: { UserDefaults.standard.set($0, forKey: CapturePreferences.autoSaveKey) }
-                    ))
+                    Toggle("Automatically save eligible captures", isOn: $autoSave)
                     Text("Completed outgoing expenses with required fields and no duplicate are saved. Every saved item remains editable; uncertain captures stay in Needs review.").font(.caption)
-                    NavigationLink("Set up Back Tap", destination: ImportSetupView())
+                    NavigationLink("Set up Capture Finder", destination: CaptureOnboardingView())
                 }
                 Section {
                     ReminderControlView()
@@ -259,6 +258,12 @@ private struct SpendingSettingsView: View {
                     Text("Reminders")
                 } footer: {
                     Text("An optional nudge to log your spending.")
+                }
+                Section("Optional transaction automations") {
+                    Text("Shortcuts can trigger from a user-selected app notification or Wallet transaction. MoneyFinder does not currently read arbitrary notification text, and notifications may represent income, failures, refunds, or duplicates.")
+                    Link("Apple: Notification and app automations", destination: URL(string: "https://support.apple.com/guide/shortcuts/apd932ff833f/ios")!)
+                    Link("Apple: Wallet transaction automations", destination: URL(string: "https://support.apple.com/guide/shortcuts/apd65c67538a/ios")!)
+                    Text("For now, use Back Tap Capture Finder for screenshot intake. Do not connect a notification trigger directly to the image-import action.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("Settings")

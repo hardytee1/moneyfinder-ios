@@ -34,4 +34,61 @@ struct AddCaptureShortcutButton: View {
 enum CapturePreferences {
     static let autoSaveKey = "captureAutoSaveEnabled"
     static let onboardingKey = "captureSetupCompleted"
+    static let setupStepKey = "captureSetupStep"
+}
+
+struct CaptureOnboardingView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(CapturePreferences.autoSaveKey) private var autoSave = false
+    @AppStorage(CapturePreferences.onboardingKey) private var completed = false
+    @AppStorage(CapturePreferences.setupStepKey) private var step = 0
+    @State private var hasTestedCapture = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                ProgressView(value: Double(step + 1), total: 5)
+                Group {
+                    switch step {
+                    case 0:
+                        Text("Capture spending with Back Tap").font(.largeTitle.bold())
+                        Text("MoneyFinder can receive a screenshot from the ready-made Capture Spending shortcut and keep your dashboard current.")
+                    case 1:
+                        Text("Choose automatic saving").font(.title.bold())
+                        Toggle("Automatically save eligible captures", isOn: $autoSave)
+                        Text("Only completed outgoing expenses with required fields and no exact or possible duplicate are saved. Other captures remain in Needs review.").font(.callout).foregroundStyle(.secondary)
+                    case 2:
+                        Text("Install Capture Spending").font(.title.bold())
+                        AddCaptureShortcutButton()
+                        Text("The shortcut is already connected: Take Screenshot → MoneyFinder Import Screenshot. Confirm the existing Capture Spending name in Shortcuts.")
+                    case 3:
+                        Text("Assign Back Tap").font(.title.bold())
+                        Text("In Settings, open Accessibility → Touch → Back Tap → Double Tap, then choose Capture Spending. iOS does not provide a supported public deep link for this destination, so MoneyFinder cannot assign it for you.")
+                    default:
+                        Text("Test one capture").font(.title.bold())
+                        Text(hasTestedCapture ? "A test capture was received. Future captures can use the choices above." : "Start a capture from Back Tap, then return here. Setup is not marked tested until MoneyFinder receives a new capture.")
+                        if !hasTestedCapture { Button("Refresh for test capture") { Task { hasTestedCapture = await receivedCapture() } } }
+                    }
+                }
+                Spacer()
+                HStack {
+                    Button("Skip for now") { dismiss() }
+                    Spacer()
+                    if step > 0 { Button("Back") { step -= 1 } }
+                    Button(step == 4 ? "Finish" : "Next") {
+                        if step < 4 { step += 1 }
+                        else if hasTestedCapture { completed = true; dismiss() }
+                        else { dismiss() }
+                    }.buttonStyle(.borderedProminent)
+                }
+            }
+            .padding(24)
+            .navigationTitle("Capture Finder Setup")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func receivedCapture() async -> Bool {
+        (try? await ImportStore.shared.drafts().contains { $0.source == .capture }) ?? false
+    }
 }
