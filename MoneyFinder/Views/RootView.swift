@@ -7,12 +7,12 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        SpendingView()
-            .tint(.teal)
+        LogSpendingView()
             .task {
                 SpendingDateMigration.runIfNeeded(in: modelContext)
 #if DEBUG
                 DebugPreviewDataSeeder.seedIfRequested(in: modelContext)
+                await SimulatorTestSupport.importFixtureIfRequested()
 #endif
                 await reminderManager.restoreScheduleIfNeeded()
             }

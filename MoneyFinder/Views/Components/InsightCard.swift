@@ -10,7 +10,7 @@ struct InsightCard: View {
     let moveNext: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             Picker("Insight period", selection: $selectedPeriod) {
                 ForEach(InsightPeriod.allCases) { period in
                     Text(period.title).tag(period)
@@ -38,17 +38,14 @@ struct InsightCard: View {
                 )
             }
 
-            VStack(spacing: 5) {
-                Text("SPENT")
-                    .font(.caption.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Total spent")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .tracking(0.8)
 
                 Text(amount)
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.65)
-                    .lineLimit(1)
+                    .font(.title.bold().monospacedDigit())
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(entryCount == 1 ? "1 entry" : "\(entryCount) entries")
                     .font(.subheadline)
@@ -56,13 +53,7 @@ struct InsightCard: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .padding(20)
         .frame(maxWidth: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .shadow(color: .black.opacity(0.05), radius: 14, y: 5)
-        }
     }
 
     private func periodButton(
@@ -74,8 +65,8 @@ struct InsightCard: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .frame(width: 44, height: 44)
-                .background(Color(.tertiarySystemGroupedBackground), in: Circle())
         }
+        .buttonStyle(.borderless)
         .disabled(disabled)
         .accessibilityLabel(accessibilityLabel)
     }

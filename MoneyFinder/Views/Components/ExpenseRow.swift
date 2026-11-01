@@ -23,24 +23,14 @@ struct ExpenseRow: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(formattedDate)
+                    Text("\(formattedDate) · \(ExpenseCategory(rawValue: expense.categoryRawValue)?.title ?? expense.categoryRawValue)")
                         .foregroundStyle(.secondary)
                     Text(formattedAmount)
                         .fontWeight(.semibold)
-                    Text("Edit")
-                        .font(.caption)
-                        .foregroundStyle(.teal)
                 }
             } else {
                 HStack(spacing: 12) {
-                    Image(systemName: "fork.knife")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.teal)
-                        .frame(width: 36, height: 36)
-                        .background(.teal.opacity(0.12), in: Circle())
-                        .accessibilityHidden(true)
-
-                    Text(formattedDate)
+                    Text("\(formattedDate) · \(ExpenseCategory(rawValue: expense.categoryRawValue)?.title ?? expense.categoryRawValue)")
                         .font(.body)
                         .foregroundStyle(.secondary)
 
@@ -48,8 +38,7 @@ struct ExpenseRow: View {
 
                     Text(formattedAmount)
                         .font(.body.monospacedDigit().weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -61,6 +50,6 @@ struct ExpenseRow: View {
         .padding(.vertical, 3)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(formattedAmount), \(formattedDate)")
+        .accessibilityLabel("\(formattedAmount), \(formattedDate), \(ExpenseCategory(rawValue: expense.categoryRawValue)?.title ?? expense.categoryRawValue)")
     }
 }

@@ -30,7 +30,7 @@ final class ExpensePersistenceTests: XCTestCase {
         XCTAssertEqual(saved.count, 1)
         XCTAssertEqual(initiallySaved.amountMinorUnits, 4_500)
         XCTAssertEqual(initiallySaved.occurredAt, originalDate)
-        XCTAssertEqual(initiallySaved.categoryRawValue, "food")
+        XCTAssertEqual(initiallySaved.categoryRawValue, "uncategorized")
         XCTAssertEqual(initiallySaved.note, "")
 
         initiallySaved.amountMinorUnits = 5_250
@@ -42,7 +42,7 @@ final class ExpensePersistenceTests: XCTestCase {
         XCTAssertEqual(saved.count, 1)
         XCTAssertEqual(edited.amountMinorUnits, 5_250)
         XCTAssertEqual(edited.occurredAt, editedDate)
-        XCTAssertEqual(edited.categoryRawValue, "food")
+        XCTAssertEqual(edited.categoryRawValue, "uncategorized")
         XCTAssertEqual(edited.note, "")
     }
 

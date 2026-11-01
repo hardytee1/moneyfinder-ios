@@ -3,6 +3,9 @@ import SwiftUI
 
 @main
 struct MoneyFinderApp: App {
+#if DEBUG
+    private let storage = SimulatorTestSupport.makeContainer()
+#endif
     @State private var reminderManager = ReminderManager()
 
     var body: some Scene {
@@ -10,6 +13,10 @@ struct MoneyFinderApp: App {
             RootView()
                 .environment(reminderManager)
         }
+#if DEBUG
+        .modelContainer(storage)
+#else
         .modelContainer(for: Expense.self)
+#endif
     }
 }
