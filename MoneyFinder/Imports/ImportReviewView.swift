@@ -15,6 +15,7 @@ struct ImportReviewView: View {
     @State private var confirmsDiscard = false
     @State private var autoSavedExpense: Expense?
     @State private var showsAdded = false
+    @State private var showsEditor = false
 
     private var profile: CurrencyProfile? { ImportValidation.profile(draft.currencyCode) }
     private var amount: Int64? {
@@ -96,13 +97,13 @@ struct ImportReviewView: View {
             }
             .interactiveDismissDisabled()
             .alert("Added to Insights", isPresented: $showsAdded) {
-                Button("Undo", role: .destructive) { undoAutomaticSave() }
-                Button("Edit") { if let expense = autoSavedExpense { dismiss(); Task { @MainActor in try? await Task.sleep(for: .milliseconds(100)); autoSavedExpense = expense } } }
+                Button("Undo", role: .destructive) { Task { await undoAutomaticSave() } }
+                Button("Edit") { showsEditor = true }
                 Button("Done", role: .cancel) { dismiss() }
             } message: {
                 Text("This completed payment was saved automatically. You can edit or undo this entry.")
             }
-            .sheet(item: $autoSavedExpense) { expense in ExpenseEditorView(expense: expense) }
+            .sheet(isPresented: $showsEditor) { if let expense = autoSavedExpense { ExpenseEditorView(expense: expense) } }
             .confirmationDialog("Discard this screenshot and draft?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
                     Task {
@@ -142,8 +143,7 @@ struct ImportReviewView: View {
         do {
             if alreadySaved { try await ImportStore.shared.remove(draft.id) }
             else { try await ImportStore.shared.save(draft) }
-            autoSavedExpense = try? context.fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.importFingerprint == draft.fingerprint })).first
-            showsAdded = autoSavedExpense != nil
+            dismiss()
         } catch { self.error = "Couldn’t keep the draft. \(error.localizedDescription)" }
     }
 
@@ -164,22 +164,30 @@ struct ImportReviewView: View {
         defer { saving = false }
         do {
             try ImportExpenseCommit.save(draft, in: context, allowSimilar: false, automatic: true)
-            try await ImportStore.shared.remove(draft.id)
-            dismiss()
+            autoSavedExpense = try context.fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.importFingerprint == draft.fingerprint })).first
+            guard autoSavedExpense != nil else { self.error = "The capture was saved, but its confirmation could not be loaded."; return }
+            do {
+                try await ImportStore.shared.remove(draft.id)
+            } catch {
+                self.error = "Added to Insights. The temporary capture is still awaiting cleanup."
+            }
+            showsAdded = true
         } catch {
             self.error = error.localizedDescription
         }
     }
 
-    private func undoAutomaticSave() {
+    private func undoAutomaticSave() async {
         guard let expense = autoSavedExpense else { return }
         context.delete(expense)
         do {
             try context.save()
             autoSavedExpense = nil
-            Task { try? await ImportStore.shared.save(draft) }
+            do { try await ImportStore.shared.save(draft) }
+            catch { self.error = "The entry was undone, but the capture draft could not be restored: \(error.localizedDescription)" }
             showsAdded = false
         } catch {
+            context.rollback()
             self.error = "The saved entry could not be undone. It remains in Insights."
         }
     }
