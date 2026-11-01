@@ -6,7 +6,7 @@ struct MoneyFinderApp: App {
 #if DEBUG
     private let storage = SimulatorTestSupport.makeContainer()
 #endif
-    @State private var reminderManager = ReminderManager()
+    @State private var reminderManager = ReminderManager(defaults: CapturePreferences.defaults)
 
     var body: some Scene {
         WindowGroup {

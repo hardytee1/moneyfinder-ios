@@ -5,9 +5,14 @@ struct RootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ReminderManager.self) private var reminderManager
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showsOnboarding = CapturePreferences.shouldPresentOnboarding
 
     var body: some View {
-        LogSpendingView()
+        NavigationStack { SpendingView(onboardingPresented: $showsOnboarding) }
+            .defaultAppStorage(CapturePreferences.defaults)
+            .sheet(isPresented: $showsOnboarding) {
+                CaptureOnboardingView()
+            }
             .task {
                 SpendingDateMigration.runIfNeeded(in: modelContext)
 #if DEBUG

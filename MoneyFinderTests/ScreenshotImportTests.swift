@@ -5,6 +5,95 @@ import XCTest
 @testable import MoneyFinder
 
 final class ScreenshotImportTests: XCTestCase {
+    func testLegacyDraftWithoutCaptureMetadataLoadsConservatively() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = UUID()
+        let folder = directory.appending(path: id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json = "{\"id\":\"\(id.uuidString)\",\"fingerprint\":\"legacy\",\"imageData\":null}".data(using: .utf8)!
+        try json.write(to: folder.appending(path: "draft.json"))
+        let drafts = try await ImportStore(directory: directory).drafts()
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts[0].source, .manual)
+        XCTAssertFalse(drafts[0].isPurchase)
+        XCTAssertTrue(drafts[0].currencyInferred)
+        XCTAssertFalse(drafts[0].extractionSucceeded)
+        XCTAssertFalse(drafts[0].automaticSaveAllowed)
+        XCTAssertFalse(drafts[0].automaticSaveAttempted)
+    }
+
+    @MainActor
+    func testPendingManualBytesCannotBePromotedToCapture() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ImportStore(directory: directory)
+        let id = try await store.receive(fixture(), source: .manual, automaticSaveAllowed: false)
+        let reusedID = try await store.receive(fixture(), source: .capture, automaticSaveAllowed: true)
+        XCTAssertEqual(reusedID, id)
+        let restoredDrafts = try await store.drafts()
+        let draft = try XCTUnwrap(restoredDrafts.first)
+        XCTAssertEqual(draft.source, .manual)
+        XCTAssertFalse(draft.automaticSaveAllowed)
+    }
+
+    @MainActor
+    func testAutomaticCommitRequiresSuccessfulCaptureAndRejectsDuplicates() throws {
+        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var draft = ImportDraft(fingerprint: "automatic-fixture")
+        draft.source = .capture; draft.currencyInferred = false; draft.automaticSaveAllowed = true; draft.extractionSucceeded = true; draft.isPurchase = true
+        let now = Date.now
+        draft.amount = "125000"; draft.currencyCode = "IDR"; draft.date = SpendingDate.canonicalDate(from: now); draft.category = "food"
+        XCTAssertTrue(ImportExpenseCommit.automaticallyEligible(draft, now: now))
+        try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, now: now, automatic: true)
+        XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, automatic: true))
+        var similar = draft; similar.fingerprint = "similar-fixture"
+        XCTAssertThrowsError(try ImportExpenseCommit.save(similar, in: container.mainContext, allowSimilar: true, automatic: true))
+        var attempted = draft; attempted.fingerprint = "attempted"; attempted.automaticSaveAttempted = true
+        XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(attempted))
+        XCTAssertThrowsError(try ImportExpenseCommit.save(attempted, in: container.mainContext, allowSimilar: false, automatic: true))
+        var manual = draft; manual.fingerprint = "manual"; manual.source = .manual; manual.automaticSaveAllowed = false
+        XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(manual))
+    }
+    @MainActor
+    func testAutomaticCommitDoesNotWriteOptedOutFailedOrUnpaidDrafts() throws {
+        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var base = ImportDraft(fingerprint: "eligibility")
+        base.source = .capture; base.currencyInferred = false; base.automaticSaveAllowed = true; base.extractionSucceeded = true; base.isPurchase = true
+        base.amount = "5000"; base.currencyCode = "IDR"; base.date = SpendingDate.canonicalDate(from: .now)
+        let mutations: [(inout ImportDraft) -> Void] = [
+            { $0.automaticSaveAllowed = false }, { $0.extractionSucceeded = false },
+            { $0.isPurchase = false }, { $0.source = .manual }, { $0.automaticSaveAttempted = true },
+            { $0.amount = "" }, { $0.date = nil }, { $0.currencyCode = "XYZ" },
+            { $0.fingerprint = "" }, { $0.currencyInferred = true }, { $0.amountNeedsReview = true }
+        ]
+        for (index, mutate) in mutations.enumerated() {
+            var draft = base
+            draft.fingerprint = "ineligible-\(index)"
+            mutate(&draft)
+            XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(draft))
+            XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, automatic: true))
+            XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<Expense>()), 0)
+        }
+    }
+
+    @MainActor
+    func testDisabledCaptureIsNotUpgradedAndCleanupCanBeRepeated() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ImportStore(directory: directory)
+        let data = fixture()
+        let id = try await store.receive(data, source: .capture, automaticSaveAllowed: false)
+        let repeated = try await store.receive(data, source: .capture, automaticSaveAllowed: true)
+        XCTAssertEqual(id, repeated)
+        let drafts = try await store.drafts()
+        XCTAssertFalse(try XCTUnwrap(drafts.first).automaticSaveAllowed)
+        try await store.remove(id)
+        try await store.remove(id)
+        let remaining = try await store.drafts()
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
     func testRupiahGroupingProducesIntegerMinorUnits() {
         XCTAssertEqual(ImportValidation.amount("125.000", profile: .init(code: "IDR", fractionDigits: 0)), 125000)
     }
@@ -229,6 +318,51 @@ final class ScreenshotImportTests: XCTestCase {
     }
 
     @MainActor
+    func testPrintedTotalOverridesMisnormalizedAmountAndBlocksAutomaticSave() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("Requires Foundation Models schema") }
+        let idr = try XCTUnwrap(ImportValidation.profile("IDR"))
+        var capture = ImportDraft(fingerprint: "misnormalized")
+        capture.source = .capture
+        capture.automaticSaveAllowed = true
+        capture.recognizedText = "SAMPLE RESTAURANT\n28 Oct 2026\nGrand Total IDR 60.000\nPAID"
+        // Reproduces the simulator model's output: correct copied text, wrong normalization.
+        let fields = ScreenshotFields(amount: "IDR 60.000", normalizedAmount: "60.00", currency: "IDR",
+            merchant: "Sample Restaurant", dateText: "2026-10-28", category: "food", isPurchase: true)
+        let draft = ScreenshotExtraction.applying(fields, to: capture)
+        XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: idr), 60000)
+        XCTAssertTrue(draft.amountNeedsReview)
+        XCTAssertTrue(draft.message.contains("printed total"), draft.message)
+        XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(draft))
+
+        let reloaded = try JSONDecoder().decode(ImportDraft.self, from: JSONEncoder().encode(draft))
+        XCTAssertTrue(reloaded.amountNeedsReview)
+    }
+
+    @MainActor
+    func testMatchingPrintedAndNormalizedAmountsRemainEligible() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("Requires Foundation Models schema") }
+        let idr = try XCTUnwrap(ImportValidation.profile("IDR"))
+        let samples: [(text: String, printed: String, normalized: String, expected: Int64)] = [
+            ("Grand Total IDR 60.000\nPAID", "IDR 60.000", "60000", 60000),
+            ("Transfer Successful\nIDR 790,000.00", "IDR 790,000.00", "790000.00", 790000),
+            ("Grand Total 512.937\nPAID", "512.937", "512937", 512937)
+        ]
+        for sample in samples {
+            var capture = ImportDraft(fingerprint: "matching-\(sample.expected)")
+            capture.source = .capture
+            capture.automaticSaveAllowed = true
+            capture.recognizedText = "IDR\n" + sample.text
+            let fields = ScreenshotFields(amount: sample.printed, normalizedAmount: sample.normalized, currency: "IDR",
+                merchant: "Sample", dateText: "2026-10-28", category: "food", isPurchase: true)
+            let draft = ScreenshotExtraction.applying(fields, to: capture)
+            XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: idr), sample.expected)
+            XCTAssertFalse(draft.amountNeedsReview, sample.printed)
+            XCTAssertFalse(draft.message.contains("printed total"), draft.message)
+            XCTAssertTrue(ImportExpenseCommit.automaticallyEligible(draft), sample.printed)
+        }
+    }
+
+    @MainActor
     func testRejectedImageFallsBackToRecognizedTextOnce() async throws {
         guard #available(iOS 27, *) else { throw XCTSkip("Requires image API errors") }
         let expected = ScreenshotFields(amount: "125.000", normalizedAmount: "125000", currency: "IDR",
@@ -312,6 +446,7 @@ final class ScreenshotImportTests: XCTestCase {
             XCTAssertEqual(try? CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), sample.amount, draft.message)
             XCTAssertEqual(draft.currencyCode, "IDR", draft.message)
             XCTAssertEqual(draft.category, sample.category, draft.message)
+            XCTAssertEqual(draft.date, ImportValidation.date("2026-10-28"), draft.message)
             if sample.text.contains("NOT PAID") { XCTAssertTrue(draft.message.contains("unpaid"), draft.message) }
         }
     }
