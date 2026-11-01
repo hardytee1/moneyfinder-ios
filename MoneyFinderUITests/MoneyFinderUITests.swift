@@ -106,11 +106,34 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["showInsights"].waitForExistence(timeout: 5))
     }
 
+    func testAddCaptureShortcutInstallsReadyMadeWorkflow() {
+        app.launch()
+        enter("amountField", "42")
+        app.buttons["keyboardDone"].tap()
+        capture("Add Capture Shortcut home button")
+        app.buttons["addCaptureShortcut"].tap()
+        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        XCTAssertTrue(shortcuts.wait(for: .runningForeground, timeout: 20), app.debugDescription)
+        let add = shortcuts.buttons["Add Shortcut"]
+        XCTAssertTrue(add.waitForExistence(timeout: 30), shortcuts.debugDescription)
+        let attachment = XCTAttachment(screenshot: shortcuts.screenshot())
+        attachment.name = "Ready-made Capture Spending installation"
+        attachment.lifetime = .keepAlways
+        self.add(attachment)
+        add.tap()
+        let replace = shortcuts.alerts.buttons["Replace Shortcut"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        print("INSTALLED_CAPTURE_SHORTCUT\n" + shortcuts.debugDescription)
+        XCTAssertTrue(shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Capture Spending")).firstMatch.waitForExistence(timeout: 15), shortcuts.debugDescription)
+        app.activate()
+        XCTAssertEqual(app.textFields["amountField"].value as? String, "42")
+    }
+
     func testBackTapInstructionsAndPhotoPickerImport() {
         app.launch()
         app.buttons["Imports"].tap()
         app.buttons["Set up Back Tap"].tap()
-        XCTAssertTrue(app.staticTexts["1. Open Shortcuts and create a new shortcut named Capture Spending."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["addCaptureShortcut"].waitForExistence(timeout: 5))
         capture("Back Tap setup")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Import Screenshot"].tap()

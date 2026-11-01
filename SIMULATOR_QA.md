@@ -57,3 +57,15 @@ The automatic AI-populated review was captured during a successful Photos-import
 - [Reminder enabled](docs/qa/2026-10-31/reminder.png)
 - [Back Tap instructions](docs/qa/2026-10-31/back-tap-setup.png)
 - [Dark mode with maximum Dynamic Type](docs/qa/2026-10-31/dark-accessibility.png)
+
+
+## Ready-made Shortcut follow-up and iPhone launch
+
+The **Add Capture Shortcut** button now opens a ready-made Capture Spending workflow in Apple’s Shortcuts app. The actions and screenshot input binding are prepared; users only confirm Add Shortcut and choose the Back Tap assignment in Settings.
+
+Three targeted UI checks passed after this change: native Shortcut confirmation and return to the preserved manual draft, the updated Back Tap setup plus Photos import, and manual save/Undo/edit/persistence/delete. The earlier 65-check full run remains the baseline; a full 66-check run was not repeated for this installer follow-up.
+
+On 1 November 2026, a signed Debug build passed for the physical iPhone, the app installed successfully, and CoreDevice confirmed activation on Hardy’s iPhone (iOS 27.2). No Back Tap gesture or live capture was performed on the phone. The two MoneyFinder simulators were shut down; an unrelated Funtastic4 simulator was left alone.
+
+
+Installer screenshots: [home button](docs/qa/2026-11-01/add-shortcut-button.png) · [Apple’s Add Shortcut confirmation](docs/qa/2026-11-01/shortcut-installer.png).

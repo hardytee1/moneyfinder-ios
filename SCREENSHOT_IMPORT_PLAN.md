@@ -61,3 +61,10 @@ Proposed defaults are review-before-save, on-device processing, optional categor
 ## Follow-up simulator verification — 31 October 2026
 
 Implemented native UI automation and verified manual save/Undo/edit/delete, period navigation, Photos import, OCR, live structured generation, draft recovery, exact/similar duplicates, mixed-currency totals, and reminder controls. Fixed import keyboard dismissal and explicit currency labels in extracted amounts. Final complete run: 59 unit/integration tests plus 6 UI tests, zero failures. See SIMULATOR_QA.md for screenshots, repeatable commands, runtime-specific model limitations, and remaining hardware checks.
+
+
+## Ready-made Shortcut installation
+
+The home-screen **Add Capture Shortcut** button opens the published Capture Spending installer in Apple’s Shortcuts app. Users confirm Add Shortcut; the Take Screenshot and MoneyFinder import actions are pre-connected. The same button appears in Imports → Set up Back Tap. Users still select Capture Spending for Back Tap in iOS Settings; no silent system-settings changes are attempted. The readable source and signed workflow are in Shortcuts/. A home-screen photo-picker replacement was discarded after the user clarified the request and is not included in this change.
+
+The native installer confirmation, updated setup/image-picker flow, and manual logging/editing regression tests passed. A signed Debug build was installed and activated on the physical iPhone on 1 November 2026. Hardware Back Tap execution remains unverified; the two MoneyFinder simulators were shut down to reduce Mac load.

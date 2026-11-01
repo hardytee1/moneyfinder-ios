@@ -46,7 +46,9 @@ The interface uses system SwiftUI navigation, forms, buttons, date pickers, segm
 
 ## Screenshot import and Back Tap
 
-Open **Imports** to import a receipt/payment screenshot, review pending drafts, or find Back Tap setup instructions. On iOS 18+, create a Shortcut with **Take Screenshot → MoneyFinder: Import Screenshot**, passing the screenshot into the action. Assign that shortcut in **Settings → Accessibility → Touch → Back Tap → Double Tap**. Assigning the system Screenshot action alone does not send anything to MoneyFinder. The app attempts to open the incoming draft automatically; pending drafts also remain accessible in Imports.
+Tap **Add Capture Shortcut** on the home screen (or in **Imports → Set up Back Tap**), then confirm **Add Shortcut** in Apple’s Shortcuts app. The ready-made **Capture Spending** workflow already connects **Take Screenshot → MoneyFinder: Import Screenshot**; users do not build the actions themselves. This installer requires internet access and iOS 18 or later.
+
+Then assign **Capture Spending** in **Settings → Accessibility → Touch → Back Tap → Double Tap**. iOS still requires this one-time system setting. Open **Imports** to review drafts or import an existing image. Assigning the system Screenshot action alone does not send anything to MoneyFinder. The app attempts to open the incoming draft automatically; pending drafts also remain accessible in Imports.
 
 Screenshots are stored privately on device before processing. Vision reads text; when available on iOS 26+, Apple's on-device Foundation Models suggests transaction details and a category. If the model is unavailable, or extraction fails, recognized text and manual fields remain available. No screenshot or OCR text is uploaded. The Shortcut action requires iOS 18; manual entry and in-app image import retain iOS 17 support.
 
@@ -58,7 +60,10 @@ Review and explicitly save each import before it affects totals. Missing dates/c
 
 Simulator QA on 31 October 2026 passed 65 checks (59 unit/integration tests and 6 UI tests) on iOS 27.0, including a live Foundation Models structured-generation check. Automated coverage includes Vision reading a synthetic receipt, draft deduplication/recovery/cleanup, amount/date validation, categories/fingerprints, and opening a legacy SwiftData store without relabeling historical expenses. The existing currency, period, reminder, persistence, and amount-field suites are included.
 
-Back Tap capture timing, Shortcut first-use permissions and app handoff, locked-device behavior, and live Foundation Models output must still be checked on an unlocked physical iPhone. This checkout has no development team configured, so a signed device install has not been performed. Configure Signing & Capabilities before testing. These checks must pass before calling the Back Tap integration device-verified.
+Back Tap capture timing, Shortcut first-use permissions and app handoff, locked-device behavior, and live Foundation Models output must still be checked on an unlocked physical iPhone. A signed Debug build was installed and activated on Hardy’s iPhone on 1 November 2026. This proves installation and launch; the actual Back Tap gesture and capture workflow still need to be exercised on the phone. Configure your own Signing & Capabilities team for other checkouts. These checks must pass before calling the Back Tap integration device-verified.
 
 
 The 31 October simulator pass also fixed import keyboard dismissal and amounts returned with explicit currency labels. See [SIMULATOR_QA.md](SIMULATOR_QA.md) for screenshots and the distinction between simulator checks and remaining physical-device validation. UI test storage and synthetic intake are opt-in DEBUG paths and are excluded from Release builds.
+
+
+The ready-made installer and its readable workflow source are documented in [Shortcuts/README.md](Shortcuts/README.md). The installer was verified by adding the workflow through the native Shortcuts confirmation screen, then returning to MoneyFinder with an unfinished manual expense preserved.

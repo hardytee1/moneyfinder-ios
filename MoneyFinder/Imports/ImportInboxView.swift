@@ -65,11 +65,13 @@ struct ImportInboxView: View {
 struct ImportSetupView: View {
     var body: some View {
         List {
-            Section("One-time setup") {
-                Text("1. Open Shortcuts and create a new shortcut named Capture Spending.")
-                Text("2. Add Take Screenshot, then MoneyFinder’s Import Screenshot action. Connect the screenshot output to the Screenshot input.")
-                Text("3. Run it once and allow the requested access.")
-                Text("4. Open Settings → Accessibility → Touch → Back Tap → Double Tap, then select Capture Spending.")
+            Section("1. Add the shortcut") {
+                AddCaptureShortcutButton()
+                Text("Tap Add Capture Shortcut, then confirm Add Shortcut in Apple’s Shortcuts app. The screenshot and MoneyFinder import actions are already connected.")
+            }
+            Section("2. Choose Back Tap") {
+                Text("Open Settings → Accessibility → Touch → Back Tap → Double Tap, then select Capture Spending.")
+                Text("MoneyFinder can prepare the shortcut for you. iOS requires you to choose the Back Tap assignment in Settings.")
             }
             Section("Capture and review") {
                 Text("With a receipt or completed payment on screen, double-tap the back of your iPhone. Open MoneyFinder → Imports to review and save the draft.")

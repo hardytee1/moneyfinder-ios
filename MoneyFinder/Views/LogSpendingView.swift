@@ -50,6 +50,14 @@ struct LogSpendingView: View {
                     .listRowBackground(Color.clear)
                 }
 
+                if #available(iOS 18, *) {
+                    Section {
+                        AddCaptureShortcutButton()
+                    } footer: {
+                        Text("Add the ready-made Capture Spending shortcut, then choose it for Back Tap in Settings.")
+                    }
+                }
+
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Amount · \(currency.code)")

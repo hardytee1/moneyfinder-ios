@@ -43,6 +43,7 @@
 		BC0000000000000000000002 = {isa = PBXBuildFile; fileRef = FC0000000000000000000002; };
         QA0000000000000000000004 = {isa = PBXBuildFile; fileRef = QA0000000000000000000001; };
         QA0000000000000000000005 = {isa = PBXBuildFile; fileRef = QA0000000000000000000002; };
+        BA1000000000000000000001 /* ShortcutInstallerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1000000000000000000001; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,6 +97,7 @@
         QA0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SimulatorTestSupport.swift; sourceTree = "<group>"; };
         QA0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFinderUITests.swift; sourceTree = "<group>"; };
         QA0000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = MoneyFinderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        FA1000000000000000000001 /* ShortcutInstallerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ShortcutInstallerView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -141,6 +143,7 @@
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000001 /* MoneyFinderApp.swift */,
+                FA1000000000000000000001,
                 QA0000000000000000000001,
 				FC0000000000000000000002,
 				FC0000000000000000000001,
@@ -324,6 +327,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00000000000000000000001 /* MoneyFinderApp.swift in Sources */,
+                BA1000000000000000000001,
                 QA0000000000000000000004,
 				BC0000000000000000000002,
 				BC0000000000000000000001,
