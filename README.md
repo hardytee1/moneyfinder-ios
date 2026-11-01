@@ -8,6 +8,193 @@ First launch opens a five-step Capture Finder setup: explain Back Tap, choose au
 
 **Insights is home:** weekly/monthly totals, a prominent Needs review section, and saved entries. Totals remain separate by currency and stored scale, with no conversion. Use **Add → Manual spending** or **Add → Import screenshot** for the supporting entry paths. Manual entry retains validation, save confirmation and Undo; saved expenses can be edited or deleted. New entries default to Uncategorized, and historical categories are preserved.
 
+## User flowcharts
+
+These diagrams describe the implemented capture-first experience. System-controlled steps are marked **iOS**. Captures affect totals only after a successful automatic or explicit save. Notification/Wallet automation is guidance only; it does not currently deliver transactions to MoneyFinder.
+
+### Main flow: capture to spending
+
+```mermaid
+flowchart TD
+    A([Open MoneyFinder]) --> B{First launch?}
+    B -->|Yes| C[Guided capture setup]
+    B -->|No| D[Insights dashboard]
+    C -->|Finish or skip| D
+    D --> E{User action}
+    E -->|View spending| F[Week or Month totals and entries]
+    E -->|Manual spending| G[Add amount, date and optional category]
+    G --> H[Explicit Save with Undo]
+    H --> D
+    E -->|Import screenshot| I[iOS photo picker]
+    I --> J[Review-only image draft]
+    J --> R[Needs review]
+    E -->|Return to payment app| K[Show completed payment or receipt]
+    K --> L[Back Tap runs Capture Spending]
+    L --> M[Persist new capture and intake permission]
+    M --> N[On-device extraction]
+    N --> O{Eligible new capture with auto-save enabled?}
+    O -->|No| R
+    O -->|Yes| P{Exact or possible duplicate?}
+    P -->|Yes| R
+    P -->|No| Q[Persist attempt and revalidate at commit]
+    Q -->|Commit fails| R
+    Q -->|Commit succeeds| S[Add expense to totals and clean up image]
+    S --> T[Added confirmation with saved amount]
+    T -->|Done| D
+    T -->|Edit| U[Edit saved expense]
+    U --> D
+    T -->|Undo| V[Remove exact saved expense and restore review-only draft]
+    V --> R
+    R --> W[Correct, retry, save, close or discard]
+    W --> D
+```
+
+### Onboarding and Back Tap assignment
+
+```mermaid
+flowchart TD
+    A[First launch or reopen setup] --> B[Resume saved step]
+    B --> C[1. Explain Back Tap and on-device processing]
+    C --> D[2. Choose automatic saving or review every capture]
+    D --> E[3. Add Capture Shortcut]
+    E --> F{iOS opens installer?}
+    F -->|No| G[Show opening error and allow retry]
+    G --> E
+    F -->|Yes| H[iOS Shortcuts: confirm Add Shortcut]
+    H --> I[Return to MoneyFinder]
+    I --> J[4. Open iOS Settings manually]
+    J --> K[Accessibility → Touch → Back Tap → Double Tap]
+    K --> L[Select Capture Spending]
+    L --> M[5. Begin test and record start time]
+    M --> N[Trigger a capture and return]
+    N --> O{New intake event after test began?}
+    O -->|No or only old drafts| P[Keep setup unverified]
+    P --> N
+    O -->|Yes| Q[Show New capture received]
+    Q --> R[Finish and mark handoff tested]
+    R --> S[Dashboard opens pending result]
+    B -->|Skip at any step| T[Preserve progress and choices]
+    T --> U[Dashboard with setup card]
+    U -->|Reopen from card or Settings| B
+    M -->|Set up later| T
+```
+
+The implementation restores the saved step directly; the numbered sequence shows the full journey. Receiving a new capture verifies the shortcut handoff, not an inspection of the user's Back Tap assignment. Incoming review waits until setup is dismissed.
+
+### Extraction, fallback and automatic-save eligibility
+
+```mermaid
+flowchart TD
+    A[Load private screenshot] --> B{Previously processed?}
+    B -->|Yes| C[Restore last persisted fields]
+    C -->|User chooses Retry| D[Recognize text with Vision]
+    B -->|No| D
+    D -->|OCR error| E[Show reading error and keep manual review]
+    D --> F{On-device model available?}
+    F -->|No| E
+    F -->|Yes, iOS 27 or later| G[Interpret oriented image plus OCR]
+    F -->|Yes, iOS 26 with readable OCR| H[Interpret OCR text]
+    G --> I{Image request succeeds?}
+    I -->|Yes| J[Normalize amount and unambiguous date; suggest category]
+    I -->|No| K{Eligible image failure and readable OCR?}
+    K -->|Yes| H
+    K -->|No| E
+    H -->|Text request fails| E
+    H -->|Text request succeeds| J
+    J --> L[Apply missing fields and preserve existing entries]
+    L --> M{New capture, opt-in at intake and still enabled?}
+    M -->|No| E
+    M -->|Yes| N{Successful completed outgoing expense with valid fields and explicit currency?}
+    N -->|No, including inferred currency| E
+    N -->|Yes| O{Already attempted, exact duplicate or similar expense?}
+    O -->|Yes| E
+    O -->|No| P[Persist automatic attempt before financial write]
+    P --> Q[Commit rechecks eligibility and duplicates]
+    Q -->|Success| R[Added confirmation]
+    Q -->|Failure| E
+```
+
+A retry fills missing fields; it does not automatically save a previously processed review draft. Old, manual and previously opted-out drafts cannot be promoted by enabling auto-save or resending identical pending bytes. Rate limits, cancellation and service failures do not start another request. A text-model rejection stops extraction. Ambiguous/missing dates remain for review; category uncertainty alone may remain Uncategorized.
+
+### Review, duplicate protection and recovery
+
+```mermaid
+flowchart TD
+    A[Needs review or pending import] --> B[Open screenshot, fields and warnings]
+    B --> C{Exact screenshot already saved?}
+    C -->|Yes| D[Disable another save; Close retries cleanup]
+    C -->|No| E[Correct amount, currency, date, merchant and category]
+    E --> F{Valid required fields?}
+    F -->|No| E
+    F -->|Yes| G{Same date, amount and currency already saved?}
+    G -->|Yes| H{User confirms separate expense?}
+    H -->|No| B
+    H -->|Yes| I[Explicit Save]
+    G -->|No| I
+    I --> J[Revalidate and write expense]
+    J -->|Failure| K[Keep draft and show error]
+    K --> B
+    J -->|Success| L[Remove temporary image and draft]
+    L -->|Success| M[Return to dashboard; totals include expense]
+    L -->|Cleanup failure| N[Expense remains saved; prevent duplicate save]
+    N --> D
+    D -->|Cleanup succeeds| M
+    D -->|Cleanup fails| K
+    B -->|Close| O[Persist edited draft and dismiss]
+    O --> P[Resume later from Needs review or Imports]
+    P --> B
+    B -->|Discard| Q{Confirm discard?}
+    Q -->|Cancel| B
+    Q -->|Yes| R[Remove private image and draft]
+    R -->|Success| S[Dismiss without adding spending]
+    R -->|Failure| K
+    B -->|App terminates| T[Keep image and last persisted draft state]
+    T --> P
+```
+
+Photos originals are untouched. Latest edits since the last persistence may be lost on abrupt termination. If an automatic attempt is interrupted, it returns conservatively to review; an expense already committed remains protected against repeat saving. Undo removes the specific automatically saved expense, and its restored draft is not automatically saved again.
+
+### Supporting flows: Insights, manual entry, editing and settings
+
+```mermaid
+flowchart TD
+    A[Insights dashboard] --> B{Choose action}
+    B -->|Week or Month| C[Reset selection to current period]
+    C --> D[Show currency-separated totals and entries]
+    D -->|Previous| E[Move backward one period]
+    E --> D
+    D -->|Next, until current period| F[Move toward current period]
+    F --> D
+    D -->|No entries| G[Show No Spending state]
+    B -->|Add manual spending| H[Amount, past-or-today date, optional category]
+    H --> I{Positive valid amount?}
+    I -->|No| J[Disable Save and show validation]
+    J --> H
+    I -->|Yes| K[Save with confirmation and Undo]
+    K -->|Save failure| H
+    K -->|Done| A
+    K -->|Undo| L[Remove last manual save; preserve newer form edits]
+    L --> H
+    D -->|Tap or swipe Edit| M[Edit amount, date, note or category]
+    M -->|Save succeeds| A
+    M -->|Save fails| N[Keep edits and show error]
+    N --> M
+    M -->|Cancel with changes| O{Discard changes?}
+    O -->|Keep editing| M
+    O -->|Discard| A
+    D -->|Delete| P{Confirm permanent deletion?}
+    M -->|Delete| P
+    P -->|Cancel| A
+    P -->|Confirm| Q[Delete and refresh totals; rollback on failure]
+    Q --> A
+    B -->|Settings| R[Auto-save preference, setup and optional automation guidance]
+    R -->|Daily reminder on| S{iOS notification permission allowed?}
+    S -->|No| T[Permission prompt or app Settings guidance]
+    S -->|Yes| U[Schedule optional daily 8 PM reminder]
+    U -->|Off| V[Cancel scheduled reminder]
+    R -->|Notification or Wallet guidance| W[Open official setup information; no transaction ingestion]
+```
+
 ## Back Tap setup
 
 During setup, tap **Add Capture Shortcut**, then confirm **Add Shortcut** in Apple’s Shortcuts app. The published shortcut is named **Capture Spending** and already connects **Take Screenshot → MoneyFinder: Import Screenshot**. Installing it requires internet and iOS 18 or later; users do not assemble actions.
