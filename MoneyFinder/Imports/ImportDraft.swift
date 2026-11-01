@@ -18,8 +18,12 @@ struct ImportDraft: Codable, Identifiable {
     var processed = false
     var isPurchase = false
     var source: ImportSource = .manual
+    var extractionSucceeded = false
+    var currencyInferred = true
+    var automaticSaveAllowed = false
+    var automaticSaveAttempted = false
 
-    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source }
+    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source, currencyInferred, extractionSucceeded, automaticSaveAllowed, automaticSaveAttempted }
     init(fingerprint: String, imageData: Data? = nil) {
         self.fingerprint = fingerprint
         self.imageData = imageData
@@ -40,5 +44,9 @@ struct ImportDraft: Codable, Identifiable {
         processed = try c.decodeIfPresent(Bool.self, forKey: .processed) ?? false
         isPurchase = try c.decodeIfPresent(Bool.self, forKey: .isPurchase) ?? false
         source = try c.decodeIfPresent(ImportSource.self, forKey: .source) ?? .manual
+        currencyInferred = try c.decodeIfPresent(Bool.self, forKey: .currencyInferred) ?? true
+        extractionSucceeded = try c.decodeIfPresent(Bool.self, forKey: .extractionSucceeded) ?? false
+        automaticSaveAllowed = try c.decodeIfPresent(Bool.self, forKey: .automaticSaveAllowed) ?? false
+        automaticSaveAttempted = try c.decodeIfPresent(Bool.self, forKey: .automaticSaveAttempted) ?? false
     }
 }

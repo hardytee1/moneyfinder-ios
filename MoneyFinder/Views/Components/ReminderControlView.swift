@@ -17,6 +17,7 @@ struct ReminderControlView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .accessibilityIdentifier("dailyReminderToggle")
             .disabled(isWorking || reminderManager.authorizationState == .denied)
 
             if isWorking {

@@ -13,6 +13,84 @@ final class MoneyFinderUITests: XCTestCase {
         app.launchEnvironment["MONEYFINDER_UI_SESSION"] = UUID().uuidString
     }
 
+    func testOnboardingSkipResumeAndNewCaptureVerification() {
+        app.launchArguments += ["-testOnboarding"]
+        openReceipt(reference: "onboarding", onboarding: true)
+        XCTAssertTrue(app.staticTexts["Track spending with a tap"].waitForExistence(timeout: 5))
+        capture("Onboarding welcome")
+        app.buttons["captureSetupNext"].tap()
+        app.buttons["skipCaptureSetup"].tap()
+        XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 15), app.debugDescription)
+        verifyOCR()
+        app.buttons["closeImport"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        app.buttons["dashboardCaptureSetup"].tap()
+        XCTAssertTrue(app.staticTexts["Choose how captures are saved"].waitForExistence(timeout: 5))
+        app.buttons["captureSetupNext"].tap()
+        app.buttons["captureSetupNext"].tap()
+        app.buttons["captureSetupNext"].tap()
+        XCTAssertTrue(app.staticTexts["Try your first capture"].exists)
+        app.buttons["checkTestCapture"].tap()
+        XCTAssertFalse(app.staticTexts["captureTestReceived"].exists, "An old intake must not verify the test")
+        app.terminate()
+        app.launch() // A new App Intent delivery occurs after the saved test-start timestamp.
+        XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 15), app.debugDescription)
+        verifyOCR()
+        app.buttons["closeImport"].tap()
+        app.buttons["dashboardCaptureSetup"].tap()
+        XCTAssertTrue(app.staticTexts["captureTestReceived"].waitForExistence(timeout: 5), app.debugDescription)
+        capture("New capture verified in setup")
+        app.buttons["captureSetupNext"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["dashboardCaptureSetup"].exists)
+        XCTAssertTrue(app.buttons["addMenu"].isHittable)
+        capture("Verified capture onboarding")
+    }
+
+    func testAutomaticCaptureUndoReturnsToPendingReviewWithoutResaving() {
+        app.launchArguments += ["-captureAutoSaveEnabled", "YES"]
+        openReceipt(reference: "automatic-undo", automatic: true)
+        app.alerts["Added to Insights"].buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Automatic save undone")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["closeImport"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "MONEYFINDER_UI_IMAGE")
+        app.launch()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "0 entries")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        let pending = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pendingCapture.")).firstMatch
+        XCTAssertTrue(pending.waitForExistence(timeout: 5))
+        pending.tap()
+        XCTAssertTrue(app.buttons["saveImport"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["Added to Insights"].exists)
+        app.buttons["closeImport"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        capture("Automatic capture undone")
+    }
+
+    func testAutomaticCaptureEditReturnsToDashboard() {
+        app.launchArguments += ["-captureAutoSaveEnabled", "YES"]
+        openReceipt(reference: "automatic-edit", automatic: true)
+        app.alerts["Added to Insights"].buttons["Edit"].tap()
+        XCTAssertTrue(app.navigationBars["Edit Spending"].waitForExistence(timeout: 5))
+        enter("expenseNote", "Edited automatic capture")
+        app.buttons["saveExpense"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 10), app.debugDescription)
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "expenseRow.")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        XCTAssertEqual(app.textFields["expenseNote"].value as? String, "Edited automatic capture")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pendingCapture.")).firstMatch.exists)
+        capture("Automatic capture edited")
+    }
+
+    private func openManualEntry() {
+        app.buttons["addMenu"].tap()
+        app.buttons["addManualSpending"].tap()
+    }
+
     func testManualSaveUndoEditPersistenceAndDelete() {
         app.launch()
         app.buttons["addMenu"].tap()
@@ -55,8 +133,10 @@ final class MoneyFinderUITests: XCTestCase {
 
     func testIntentOCRReviewSaveAndExactDuplicateProtection() {
         app.launch()
+        openManualEntry()
         enter("amountField", "10")
         app.buttons["keyboardSaveExpense"].tap()
+        app.buttons["manualDone"].tap()
         openReceipt(reference: "A")
         completeImport()
         app.buttons["saveImport"].tap()
@@ -80,7 +160,7 @@ final class MoneyFinderUITests: XCTestCase {
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "MONEYFINDER_UI_IMAGE")
         app.launch()
-        app.buttons["Imports"].tap()
+        app.buttons["Review screenshots"].tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Kept Draft")).firstMatch.tap()
         XCTAssertEqual(app.textFields["importMerchant"].value as? String, "Kept Draft")
         capture("Recovered draft")
@@ -106,14 +186,14 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["saveImport"].isEnabled, app.debugDescription)
         capture("Potential duplicate warning")
         app.buttons["saveImport"].tap()
-        XCTAssertTrue(app.buttons["showInsights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
     }
 
     func testAddCaptureShortcutInstallsReadyMadeWorkflow() {
+        app.launchArguments += ["-captureSetupStep", "2"]
         app.launch()
-        enter("amountField", "42")
-        app.buttons["keyboardDone"].tap()
-        capture("Add Capture Shortcut home button")
+        app.buttons["dashboardCaptureSetup"].tap()
+        capture("Add Capture Shortcut setup button")
         app.buttons["addCaptureShortcut"].tap()
         let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
         XCTAssertTrue(shortcuts.wait(for: .runningForeground, timeout: 20), app.debugDescription)
@@ -129,21 +209,28 @@ final class MoneyFinderUITests: XCTestCase {
         print("INSTALLED_CAPTURE_SHORTCUT\n" + shortcuts.debugDescription)
         XCTAssertTrue(shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Capture Spending")).firstMatch.waitForExistence(timeout: 15), shortcuts.debugDescription)
         app.activate()
-        XCTAssertEqual(app.textFields["amountField"].value as? String, "42")
+        XCTAssertTrue(app.navigationBars["Capture Finder Setup"].waitForExistence(timeout: 5))
     }
 
-    func testBackTapInstructionsAndPhotoPickerImport() {
+    func testBackTapInstructionsAndPhotoPickerImport() throws {
         app.launch()
-        app.buttons["Imports"].tap()
-        app.buttons["Set up Back Tap"].tap()
+        app.launchArguments += ["-captureSetupStep", "2"]
+        app.terminate()
+        app.launch()
+        app.buttons["dashboardCaptureSetup"].tap()
         XCTAssertTrue(app.buttons["addCaptureShortcut"].waitForExistence(timeout: 5))
         capture("Back Tap setup")
-        app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Import Screenshot"].tap()
+        app.buttons["skipCaptureSetup"].tap()
+        app.buttons["addMenu"].tap()
+        app.buttons["importScreenshotAction"].tap()
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10), app.debugDescription)
         capture("System photo picker")
         app.buttons["Cancel"].tap()
-        app.buttons["Import Screenshot"].tap()
+        guard ProcessInfo.processInfo.environment["MONEYFINDER_SEEDED_PHOTOS"] == "1" else {
+            throw XCTSkip("Selecting a Photos image requires an explicitly seeded synthetic photo library.")
+        }
+        app.buttons["addMenu"].tap()
+        app.buttons["importScreenshotAction"].tap()
         let receipt = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
         XCTAssertTrue(receipt.waitForExistence(timeout: 5), "Seed the simulator with the synthetic receipt before running this test.")
         receipt.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -155,7 +242,7 @@ final class MoneyFinderUITests: XCTestCase {
     func testReminderSettingsCanBeEnabledAndDisabled() {
         app.launch()
         app.buttons["showSettings"].tap()
-        let labeledToggle = app.switches.firstMatch
+        let labeledToggle = app.switches["dailyReminderToggle"]
         XCTAssertTrue(labeledToggle.waitForExistence(timeout: 5))
         let toggle = labeledToggle.switches.firstMatch.exists ? labeledToggle.switches.firstMatch : labeledToggle
         let initial = toggle.value as? String
@@ -179,7 +266,7 @@ final class MoneyFinderUITests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
-    private func openReceipt(reference: String) {
+    private func openReceipt(reference: String, automatic: Bool = false, onboarding: Bool = false) {
         app.terminate()
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -193,6 +280,15 @@ final class MoneyFinderUITests: XCTestCase {
         }
         app.launchEnvironment["MONEYFINDER_UI_IMAGE"] = data.base64EncodedString()
         app.launch()
+        if onboarding {
+            XCTAssertTrue(app.navigationBars["Capture Finder Setup"].waitForExistence(timeout: 15), app.debugDescription)
+            return
+        }
+        if automatic {
+            XCTAssertTrue(app.alerts["Added to Insights"].waitForExistence(timeout: 45), app.debugDescription)
+            capture("Automatic Added confirmation")
+            return
+        }
         XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 15), app.debugDescription)
         verifyOCR()
         capture("OCR receipt review")

@@ -17,7 +17,83 @@ final class ScreenshotImportTests: XCTestCase {
         XCTAssertEqual(drafts.count, 1)
         XCTAssertEqual(drafts[0].source, .manual)
         XCTAssertFalse(drafts[0].isPurchase)
+        XCTAssertTrue(drafts[0].currencyInferred)
+        XCTAssertFalse(drafts[0].extractionSucceeded)
+        XCTAssertFalse(drafts[0].automaticSaveAllowed)
+        XCTAssertFalse(drafts[0].automaticSaveAttempted)
     }
+
+    @MainActor
+    func testPendingManualBytesCannotBePromotedToCapture() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ImportStore(directory: directory)
+        let id = try await store.receive(fixture(), source: .manual, automaticSaveAllowed: false)
+        let reusedID = try await store.receive(fixture(), source: .capture, automaticSaveAllowed: true)
+        XCTAssertEqual(reusedID, id)
+        let restoredDrafts = try await store.drafts()
+        let draft = try XCTUnwrap(restoredDrafts.first)
+        XCTAssertEqual(draft.source, .manual)
+        XCTAssertFalse(draft.automaticSaveAllowed)
+    }
+
+    @MainActor
+    func testAutomaticCommitRequiresSuccessfulCaptureAndRejectsDuplicates() throws {
+        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var draft = ImportDraft(fingerprint: "automatic-fixture")
+        draft.source = .capture; draft.currencyInferred = false; draft.automaticSaveAllowed = true; draft.extractionSucceeded = true; draft.isPurchase = true
+        let now = Date.now
+        draft.amount = "125000"; draft.currencyCode = "IDR"; draft.date = SpendingDate.canonicalDate(from: now); draft.category = "food"
+        XCTAssertTrue(ImportExpenseCommit.automaticallyEligible(draft, now: now))
+        try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, now: now, automatic: true)
+        XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, automatic: true))
+        var similar = draft; similar.fingerprint = "similar-fixture"
+        XCTAssertThrowsError(try ImportExpenseCommit.save(similar, in: container.mainContext, allowSimilar: true, automatic: true))
+        var attempted = draft; attempted.fingerprint = "attempted"; attempted.automaticSaveAttempted = true
+        XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(attempted))
+        XCTAssertThrowsError(try ImportExpenseCommit.save(attempted, in: container.mainContext, allowSimilar: false, automatic: true))
+        var manual = draft; manual.fingerprint = "manual"; manual.source = .manual; manual.automaticSaveAllowed = false
+        XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(manual))
+    }
+    @MainActor
+    func testAutomaticCommitDoesNotWriteOptedOutFailedOrUnpaidDrafts() throws {
+        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        var base = ImportDraft(fingerprint: "eligibility")
+        base.source = .capture; base.currencyInferred = false; base.automaticSaveAllowed = true; base.extractionSucceeded = true; base.isPurchase = true
+        base.amount = "5000"; base.currencyCode = "IDR"; base.date = SpendingDate.canonicalDate(from: .now)
+        let mutations: [(inout ImportDraft) -> Void] = [
+            { $0.automaticSaveAllowed = false }, { $0.extractionSucceeded = false },
+            { $0.isPurchase = false }, { $0.source = .manual }, { $0.automaticSaveAttempted = true },
+            { $0.amount = "" }, { $0.date = nil }, { $0.currencyCode = "XYZ" },
+            { $0.fingerprint = "" }, { $0.currencyInferred = true }
+        ]
+        for (index, mutate) in mutations.enumerated() {
+            var draft = base
+            draft.fingerprint = "ineligible-\(index)"
+            mutate(&draft)
+            XCTAssertFalse(ImportExpenseCommit.automaticallyEligible(draft))
+            XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, automatic: true))
+            XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<Expense>()), 0)
+        }
+    }
+
+    @MainActor
+    func testDisabledCaptureIsNotUpgradedAndCleanupCanBeRepeated() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ImportStore(directory: directory)
+        let data = fixture()
+        let id = try await store.receive(data, source: .capture, automaticSaveAllowed: false)
+        let repeated = try await store.receive(data, source: .capture, automaticSaveAllowed: true)
+        XCTAssertEqual(id, repeated)
+        let drafts = try await store.drafts()
+        XCTAssertFalse(try XCTUnwrap(drafts.first).automaticSaveAllowed)
+        try await store.remove(id)
+        try await store.remove(id)
+        let remaining = try await store.drafts()
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
     func testRupiahGroupingProducesIntegerMinorUnits() {
         XCTAssertEqual(ImportValidation.amount("125.000", profile: .init(code: "IDR", fractionDigits: 0)), 125000)
     }
@@ -325,6 +401,7 @@ final class ScreenshotImportTests: XCTestCase {
             XCTAssertEqual(try? CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), sample.amount, draft.message)
             XCTAssertEqual(draft.currencyCode, "IDR", draft.message)
             XCTAssertEqual(draft.category, sample.category, draft.message)
+            XCTAssertEqual(draft.date, ImportValidation.date("2026-10-28"), draft.message)
             if sample.text.contains("NOT PAID") { XCTAssertTrue(draft.message.contains("unpaid"), draft.message) }
         }
     }

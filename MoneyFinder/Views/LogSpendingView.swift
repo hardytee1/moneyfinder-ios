@@ -5,6 +5,7 @@ import UIKit
 /// The app's default destination. Analysis is deliberately one navigation step away.
 struct LogSpendingView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var category = "uncategorized"
@@ -46,13 +47,6 @@ struct LogSpendingView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                if #available(iOS 18, *) {
-                    Section {
-                        AddCaptureShortcutButton()
-                    } footer: {
-                        Text("Add the ready-made Capture Spending shortcut, then choose it for Back Tap in Settings.")
-                    }
-                }
 
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -146,7 +140,9 @@ struct LogSpendingView: View {
                     if arguments.contains("-showAddExpense") { amountIsFocused = true }
                 }
             #endif
-        .onAppear { UserDefaults.standard.set(Date.now, forKey: "manualEntryOpenedAt") }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, amountText.isEmpty, !dateWasEdited { occurredOn = .now }
+        }
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("manualDone") } }
     }
 

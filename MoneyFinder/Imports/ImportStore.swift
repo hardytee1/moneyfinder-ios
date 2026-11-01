@@ -28,17 +28,19 @@ actor ImportStore {
     }
 
     @discardableResult
-    func receive(_ data: Data) throws -> UUID {
+    func receive(_ data: Data, source: ImportSource = .manual, automaticSaveAllowed: Bool = false) throws -> UUID {
         guard data.count <= 20 * 1024 * 1024,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let imageSource = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0, width <= 16000, height <= 16000,
               Double(width) * Double(height) <= 40_000_000 else { throw ImportError.invalidImage }
         let fingerprint = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         if let existing = try drafts().first(where: { $0.fingerprint == fingerprint }) { return existing.id }
-        let draft = ImportDraft(fingerprint: fingerprint, imageData: data)
+        var draft = ImportDraft(fingerprint: fingerprint, imageData: data)
+        draft.source = source
+        draft.automaticSaveAllowed = source == .capture && automaticSaveAllowed
         try save(draft)
         return draft.id
     }
@@ -65,12 +67,6 @@ actor ImportStore {
             try? FileManager.default.removeItem(at: staging)
             throw error
         }
-    }
-
-    func markCapture(_ id: UUID) throws {
-        guard var draft = try drafts().first(where: { $0.id == id }) else { return }
-        draft.source = .capture
-        try save(draft)
     }
 
     func image(_ id: UUID) throws -> Data { try Data(contentsOf: folder(id).appending(path: "image")) }

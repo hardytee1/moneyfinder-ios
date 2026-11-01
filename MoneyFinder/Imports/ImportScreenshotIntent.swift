@@ -12,11 +12,10 @@ struct ImportScreenshotIntent: AppIntent {
     var screenshot: IntentFile
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let id = try await ImportStore.shared.receive(screenshot.data)
-        try await ImportStore.shared.markCapture(id)
-        UserDefaults.standard.set(Date.now, forKey: CapturePreferences.lastCaptureEventKey)
-        UserDefaults.standard.set(id.uuidString, forKey: "pendingScreenshotImport")
+        let id = try await ImportStore.shared.receive(screenshot.data, source: .capture, automaticSaveAllowed: CapturePreferences.defaults.bool(forKey: CapturePreferences.autoSaveKey))
+        CapturePreferences.defaults.set(Date.now, forKey: CapturePreferences.lastCaptureEventKey)
+        CapturePreferences.defaults.set(id.uuidString, forKey: "pendingScreenshotImport")
         await MainActor.run { NotificationCenter.default.post(name: .init("MoneyFinderScreenshotReceived"), object: nil) }
-        return .result(dialog: "Screenshot added to MoneyFinder. Open Imports to review and save it.")
+        return .result(dialog: "Capture received. MoneyFinder will add eligible spending or keep it in Needs review.")
     }
 }

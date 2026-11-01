@@ -30,7 +30,7 @@ struct ImportReviewView: View {
                 && Calendar.current.isDate($0.occurredAt, inSameDayAs: date)
         }
     }
-    private var autoSaveEligible: Bool { draft.source == .capture && draft.processed && draft.isPurchase && amount != nil && draft.date != nil && !alreadySaved && !similar }
+    private var autoSaveEligible: Bool { ImportExpenseCommit.automaticallyEligible(draft) && !alreadySaved && !similar }
 
     var body: some View {
         NavigationStack {
@@ -95,15 +95,19 @@ struct ImportReviewView: View {
                         .disabled(processing || saving || alreadySaved || amount == nil || draft.date == nil || (similar && !duplicateAcknowledged))
                 }
             }
+            .onAppear { CapturePresentation.reviewCount += 1 }
+            .onDisappear { CapturePresentation.reviewCount = max(0, CapturePresentation.reviewCount - 1) }
             .interactiveDismissDisabled()
             .alert("Added to Insights", isPresented: $showsAdded) {
                 Button("Undo", role: .destructive) { Task { await undoAutomaticSave() } }
                 Button("Edit") { showsEditor = true }
                 Button("Done", role: .cancel) { dismiss() }
             } message: {
-                Text("This completed payment was saved automatically. You can edit or undo this entry.")
+                if let expense = autoSavedExpense {
+                    Text("\(CurrencyAmount.formatted(minorUnits: expense.amountMinorUnits, profile: .init(code: expense.currencyCode, fractionDigits: expense.currencyFractionDigits))) was saved automatically. You can edit or undo this entry.")
+                }
             }
-            .sheet(isPresented: $showsEditor) { if let expense = autoSavedExpense { ExpenseEditorView(expense: expense) } }
+            .sheet(isPresented: $showsEditor, onDismiss: { dismiss() }) { if let expense = autoSavedExpense { ExpenseEditorView(expense: expense) } }
             .confirmationDialog("Discard this screenshot and draft?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
                     Task {
@@ -159,11 +163,15 @@ struct ImportReviewView: View {
     }
 
     private func autoSaveIfEnabled() async {
-        guard UserDefaults.standard.bool(forKey: CapturePreferences.autoSaveKey), autoSaveEligible else { return }
+        guard CapturePreferences.defaults.bool(forKey: CapturePreferences.autoSaveKey), error == nil, autoSaveEligible else { return }
         saving = true
         defer { saving = false }
+        let candidate = draft
+        draft.automaticSaveAttempted = true
         do {
-            autoSavedExpense = try ImportExpenseCommit.save(draft, in: context, allowSimilar: false, automatic: true)
+            // Persist the attempt before committing: an interruption returns this capture to manual review.
+            try await ImportStore.shared.save(draft)
+            autoSavedExpense = try ImportExpenseCommit.save(candidate, in: context, allowSimilar: false, automatic: true)
             do {
                 try await ImportStore.shared.remove(draft.id)
             } catch {
@@ -181,6 +189,7 @@ struct ImportReviewView: View {
         do {
             try context.save()
             autoSavedExpense = nil
+            draft.message = "Automatic save undone. Review this capture before saving it again."
             do { try await ImportStore.shared.save(draft) }
             catch { self.error = "The entry was undone, but the capture draft could not be restored: \(error.localizedDescription)" }
             showsAdded = false

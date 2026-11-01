@@ -5,11 +5,12 @@ struct RootView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ReminderManager.self) private var reminderManager
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(CapturePreferences.setupSeenKey) private var setupSeen = false
+    @State private var showsOnboarding = CapturePreferences.shouldPresentOnboarding
 
     var body: some View {
-        NavigationStack { SpendingView() }
-            .sheet(isPresented: Binding(get: { !setupSeen && !ProcessInfo.processInfo.arguments.contains("-uiTesting") }, set: { setupSeen = !$0 })) {
+        NavigationStack { SpendingView(onboardingPresented: $showsOnboarding) }
+            .defaultAppStorage(CapturePreferences.defaults)
+            .sheet(isPresented: $showsOnboarding) {
                 CaptureOnboardingView()
             }
             .task {

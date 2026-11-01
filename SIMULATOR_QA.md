@@ -106,3 +106,35 @@ A read-only diagnostic replay on the same physical iPhone reproduced the user's 
 Durable synthetic coverage now exercises the actual routing helper: one text request after an image rejection; stopping if the text model also declines; no fallback without OCR; no extra request for rate limits; and error messages that omit debug contents. The prior four live synthetic image cases also passed with the revised prompt. All requests use the default Apple on-device model, with its normal protections.
 
 Final recovery verification on the physical phone: all 25 import tests and the retry/draft-reopen UI test passed, including the four live image examples. The temporary private replay was removed before this final run. This was focused verification; the entire unit/UI suite was not repeated for the recovery change. MoneyFinder was then launched normally with the user's existing drafts preserved.
+
+
+## Capture-first UX implementation and review
+
+The implementation received an independent review and corrective passes before device verification. Review fixes covered legacy draft decoding, source/permission snapshots, interrupted automatic attempts, duplicate revalidation, onboarding state/presentation, incoming-capture routing, exact-entry Undo, cleanup idempotence, and isolated test preferences.
+
+The current experience opens five-step resumable setup on first launch, then uses Insights as home. Setup can be skipped/resumed, and only an intake event after the saved test-start time can verify the handoff. A persisted old draft cannot satisfy that test. Automatic saving is opt-in at intake and also checked at processing time. Legacy/manual/previously opted-out/attempted captures stay review-only. Inferred currency and invalid/uncertain payment details require review; category uncertainty alone can remain Uncategorized. Eligible captures show their saved amount with Added / Undo / Edit actions. The model normalizes unambiguous transaction dates to ISO, including localized month names and bank timestamps.
+
+Physical-device validation used Xcode 27.1 and Hardy’s iPhone / iOS 27.2. No MoneyFinder simulator was launched. The 70-unit/integration + 3-new-UI run passed, followed by focused eligibility checks. Manual entry/Undo/edit/delete and pending-draft retry/recovery/discard also passed as separate UI checks. The original Edit UI assertion incorrectly expected a note in the entry-row label; it was corrected to reopen the expense and verify the persisted note. No production UI was changed merely to satisfy that assertion.
+
+| Device UI flow | Behavior verified |
+| --- | --- |
+| First launch and setup | Welcome, Skip, resumed step, old capture rejected as test evidence, new intake accepted across relaunch, Finish returns to usable dashboard |
+| Automatic capture → Undo | Exact expense removed, zero saved entries after relaunch, draft restored, opening it does not save again |
+| Automatic capture → Edit | Editor opens, note persists, editor returns to dashboard, no redundant pending draft |
+| Manual spending | Dashboard Add route, save, Undo, category editing, periods, persistence and deletion |
+| Pending review | Retry preserves merchant edit; Close works; relaunch restores draft; discard removes it |
+
+Unit coverage exercises conservative legacy JSON through ImportStore, source/permission non-promotion when identical pending bytes arrive again, automatic eligibility including failed/unpaid/opt-out/inferred-currency/attempted/invalid cases, exact and similar duplicates at the commit boundary, and repeat cleanup. Live on-device model examples cover paid food, dinner bank transfer, unpaid receipt and Indonesian car-service payment. These are regression examples, not an accuracy benchmark.
+
+Synthetic device screenshots, visually inspected:
+
+- [First-use onboarding](docs/qa/2026-11-01/capture-first/onboarding-welcome.png)
+- [New capture received during setup](docs/qa/2026-11-01/capture-first/capture-test-received.png)
+- [Automatic Added confirmation](docs/qa/2026-11-01/capture-first/automatic-added.png)
+- [Dashboard after editing a saved capture](docs/qa/2026-11-01/capture-first/dashboard.png)
+
+Use the physical-device command in README.md. UI-test expense/draft storage and capture/reminder preferences use the MONEYFINDER_UI_SESSION UUID; real user data/preferences are not reset. Photos-selection testing requires an explicitly seeded synthetic library and is not run against a personal photo library.
+
+Limits: no bank-notification ingestion/detection is implemented; Settings offers honest optional Notification/Wallet setup guidance. Back Tap assignment remains manual. The UI fixtures invoke the real App Intent, but do not prove the physical gesture, first-use Shortcut execution permissions, lock-screen delivery, or all background conditions. New setup/automatic flows have not been separately verified on iOS 17/18/26 or at maximum Dynamic Type. Model suggestions can be wrong. The original daily reminder is still optional; it does not detect transactions.
+
+Final candidate verification after the currency/fingerprint guards, normalized-date prompt, and presentation guards: all 30 import checks plus onboarding verification and automatic Edit passed on the physical phone. The live image cases now also assert normalized transaction dates. The broader 70-unit/3-UI pass and separate manual/recovery UI passes above remain the supporting baseline; the entire unit/UI suite was not rerun after those focused final changes. A device lock paused the final run; it resumed successfully after the user unlocked the phone.

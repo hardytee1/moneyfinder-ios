@@ -80,3 +80,12 @@ The model interprets source number formatting and returns a normalized numeric t
 ## Recovery when image analysis declines a real document
 
 A private read-only replay on the physical phone reproduced an image-model rejection that the synthetic examples missed. The prompt now specifies factual document transcription without financial decisions or advice. If the image request is declined, exceeds context, or reports unsupported image content/capability, recognized text can be sent once to a fresh default on-device model session. Both requests retain Apple's normal model protections; a text-model rejection stops extraction. Missing OCR, rate limits, cancellation, and other service errors do not start another request. Review identifies text fallback and provides specific failure guidance. Existing edits and the explicit-save requirement remain unchanged.
+
+
+## Capture-first UX follow-up
+
+Insights is now the root destination, with pending attention above the saved entry list and secondary manual/image Add actions. Five-step onboarding persists progress, opt-in and a timestamp-based new-capture handoff test; Skip keeps setup resumable. The published workflow remains named Capture Spending. Direct assignment of Back Tap is not claimed.
+
+Automatic logging is limited to new captures with permission granted at intake and still enabled at processing, successful structured extraction, a completed outgoing expense, explicit currency evidence and valid required fields. The existing commit boundary rechecks exact/similar duplicates. Attempt state is persisted before committing; interrupted or already-attempted items stay review-only. Added confirmation provides exact-entry Undo and Edit, with recovery for cleanup failures. Old/manual/previously opted-out drafts cannot be promoted by enabling the preference or resending the same pending image. Date normalization is delegated to the on-device model; ambiguous dates remain empty.
+
+Root presentation defers incoming review during setup or another review/editor and rechecks state after asynchronous loading. All drafts remain discoverable even when an incoming pointer is delayed. Bank/Wallet automation setup is explanatory guidance only; notification-text ingestion is outside this implementation. See SIMULATOR_QA.md for device verification and limitations.
