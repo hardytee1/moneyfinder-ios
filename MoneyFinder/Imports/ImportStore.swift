@@ -79,7 +79,9 @@ actor ImportStore {
         // Delete image first; on failure leave the draft discoverable so Close can retry.
         let image = folder(id).appending(path: "image")
         if FileManager.default.fileExists(atPath: image.path) { try FileManager.default.removeItem(at: image) }
-        try FileManager.default.removeItem(at: folder(id))
+        let directory = folder(id)
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.removeItem(at: directory)
     }
     private func folder(_ id: UUID) -> URL { directory.appending(path: id.uuidString) }
 }

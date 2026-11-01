@@ -163,9 +163,7 @@ struct ImportReviewView: View {
         saving = true
         defer { saving = false }
         do {
-            try ImportExpenseCommit.save(draft, in: context, allowSimilar: false, automatic: true)
-            autoSavedExpense = try context.fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.importFingerprint == draft.fingerprint })).first
-            guard autoSavedExpense != nil else { self.error = "The capture was saved, but its confirmation could not be loaded."; return }
+            autoSavedExpense = try ImportExpenseCommit.save(draft, in: context, allowSimilar: false, automatic: true)
             do {
                 try await ImportStore.shared.remove(draft.id)
             } catch {

@@ -9,7 +9,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack { SpendingView() }
-            .sheet(isPresented: Binding(get: { !setupSeen }, set: { setupSeen = !$0 })) {
+            .sheet(isPresented: Binding(get: { !setupSeen && !ProcessInfo.processInfo.arguments.contains("-uiTesting") }, set: { setupSeen = !$0 })) {
                 CaptureOnboardingView()
             }
             .task {

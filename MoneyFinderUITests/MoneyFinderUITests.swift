@@ -15,6 +15,8 @@ final class MoneyFinderUITests: XCTestCase {
 
     func testManualSaveUndoEditPersistenceAndDelete() {
         app.launch()
+        app.buttons["addMenu"].tap()
+        app.buttons["Manual spending"].tap()
         XCTAssertFalse(app.buttons["saveExpense"].isEnabled)
         choose("expenseCategory", "Groceries")
         enter("amountField", "1234")
@@ -24,7 +26,7 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["expenseCategory"].label.contains("Groceries"), app.debugDescription)
         XCTAssertEqual(app.textFields["amountField"].value as? String, "1,234")
         app.buttons["saveExpense"].tap()
-        app.buttons["showInsights"].tap()
+        app.buttons["manualDone"].tap()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Groceries")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
@@ -44,7 +46,6 @@ final class MoneyFinderUITests: XCTestCase {
         app.buttons["Next month"].tap()
         app.terminate()
         app.launch()
-        app.buttons["showInsights"].tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Health")).firstMatch.tap()
         XCTAssertEqual(app.textFields["expenseNote"].value as? String, "Pharmacy")
         app.buttons["deleteExpense"].tap()
@@ -59,8 +60,6 @@ final class MoneyFinderUITests: XCTestCase {
         openReceipt(reference: "A")
         completeImport()
         app.buttons["saveImport"].tap()
-        XCTAssertTrue(app.buttons["showInsights"].waitForExistence(timeout: 5))
-        app.buttons["showInsights"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "125,000", "10.00")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         capture("Separate IDR and USD totals")
         openReceipt(reference: "A")
@@ -155,7 +154,6 @@ final class MoneyFinderUITests: XCTestCase {
 
     func testReminderSettingsCanBeEnabledAndDisabled() {
         app.launch()
-        app.buttons["showInsights"].tap()
         app.buttons["showSettings"].tap()
         let labeledToggle = app.switches.firstMatch
         XCTAssertTrue(labeledToggle.waitForExistence(timeout: 5))

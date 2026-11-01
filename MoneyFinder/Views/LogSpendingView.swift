@@ -4,6 +4,7 @@ import UIKit
 
 /// The app's default destination. Analysis is deliberately one navigation step away.
 struct LogSpendingView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var category = "uncategorized"
@@ -146,6 +147,7 @@ struct LogSpendingView: View {
                 }
             #endif
         .onAppear { UserDefaults.standard.set(Date.now, forKey: "manualEntryOpenedAt") }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("manualDone") } }
     }
 
     private func save() {
