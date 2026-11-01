@@ -13,6 +13,7 @@ struct ImportScreenshotIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let id = try await ImportStore.shared.receive(screenshot.data)
+        try await ImportStore.shared.markCapture(id)
         UserDefaults.standard.set(id.uuidString, forKey: "pendingScreenshotImport")
         await MainActor.run { NotificationCenter.default.post(name: .init("MoneyFinderScreenshotReceived"), object: nil) }
         return .result(dialog: "Screenshot added to MoneyFinder. Open Imports to review and save it.")

@@ -13,7 +13,9 @@ struct SpendingView: View {
     @State private var showsAdd = false
     @State private var showsSetup = false
     @State private var incomingDraft: ImportDraft?
+    @State private var pendingDrafts: [ImportDraft] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     private let calendar = Calendar.autoupdatingCurrent
     private let currency = AppCurrency.current()
@@ -119,6 +121,17 @@ struct SpendingView: View {
                 Button { showsAdd = true } label: { Label("Add spending", systemImage: "plus.circle") }
                 NavigationLink { ImportInboxView() } label: { Label("Review screenshots", systemImage: "photo") }
             }
+            if !pendingDrafts.isEmpty {
+                Section("Needs review") {
+                    ForEach(pendingDrafts) { draft in
+                        Button {
+                            incomingDraft = draft
+                        } label: {
+                            Label(draft.merchant.isEmpty ? "Screenshot capture" : draft.merchant, systemImage: "exclamationmark.circle")
+                        }
+                    }
+                }
+            }
 
         }
         .listStyle(.insetGrouped)
@@ -133,8 +146,9 @@ struct SpendingView: View {
         }
         .navigationDestination(isPresented: $showsAdd) { LogSpendingView() }
         .navigationDestination(isPresented: $showsSetup) { ImportSetupView() }
-        .sheet(item: $incomingDraft) { ImportReviewView(draft: $0) }
-        .task { await openIncomingDraft() }
+        .sheet(item: $incomingDraft, onDismiss: { Task { await reloadPending(); await openIncomingDraft() } }) { ImportReviewView(draft: $0) }
+        .task { await reloadPending(); await openIncomingDraft() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await reloadPending(); await openIncomingDraft() } } }
         .onReceive(NotificationCenter.default.publisher(for: .init("MoneyFinderScreenshotReceived"))) { _ in Task { await openIncomingDraft() } }
         .sheet(item: $editorPresentation) { presentation in
             ExpenseEditorView(expense: presentation.expense)
@@ -218,6 +232,10 @@ struct SpendingView: View {
                 UserDefaults.standard.removeObject(forKey: "pendingScreenshotImport")
             }
         } catch { deletionError = "Couldn’t open the capture. Find it under Review screenshots." }
+    }
+
+    private func reloadPending() async {
+        pendingDrafts = (try? await ImportStore.shared.drafts()) ?? []
     }
 }
 

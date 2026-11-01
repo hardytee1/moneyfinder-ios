@@ -27,7 +27,7 @@ struct ImportReviewView: View {
                 && Calendar.current.isDate($0.occurredAt, inSameDayAs: date)
         }
     }
-    private var autoSaveEligible: Bool { draft.isPurchase && amount != nil && draft.date != nil && !alreadySaved && !similar }
+    private var autoSaveEligible: Bool { draft.source == .capture && draft.processed && draft.isPurchase && amount != nil && draft.date != nil && !alreadySaved && !similar }
 
     var body: some View {
         NavigationStack {

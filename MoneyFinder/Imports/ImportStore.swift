@@ -67,6 +67,12 @@ actor ImportStore {
         }
     }
 
+    func markCapture(_ id: UUID) throws {
+        guard var draft = try drafts().first(where: { $0.id == id }) else { return }
+        draft.source = .capture
+        try save(draft)
+    }
+
     func image(_ id: UUID) throws -> Data { try Data(contentsOf: folder(id).appending(path: "image")) }
 
     func remove(_ id: UUID) throws {

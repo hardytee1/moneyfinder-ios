@@ -1,6 +1,8 @@
 import Foundation
 
 /// A recoverable import, deliberately separate from the SwiftData expense ledger.
+enum ImportSource: String, Codable, Equatable { case manual, capture }
+
 struct ImportDraft: Codable, Identifiable {
     var id = UUID()
     var createdAt = Date()
@@ -15,4 +17,28 @@ struct ImportDraft: Codable, Identifiable {
     var message = "Ready to extract text."
     var processed = false
     var isPurchase = false
+    var source: ImportSource = .manual
+
+    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source }
+    init(fingerprint: String, imageData: Data? = nil) {
+        self.fingerprint = fingerprint
+        self.imageData = imageData
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+        fingerprint = try c.decode(String.self, forKey: .fingerprint)
+        imageData = try c.decodeIfPresent(Data.self, forKey: .imageData)
+        recognizedText = try c.decodeIfPresent(String.self, forKey: .recognizedText) ?? ""
+        amount = try c.decodeIfPresent(String.self, forKey: .amount) ?? ""
+        currencyCode = try c.decodeIfPresent(String.self, forKey: .currencyCode) ?? ""
+        merchant = try c.decodeIfPresent(String.self, forKey: .merchant) ?? ""
+        date = try c.decodeIfPresent(Date.self, forKey: .date)
+        category = try c.decodeIfPresent(String.self, forKey: .category) ?? "uncategorized"
+        message = try c.decodeIfPresent(String.self, forKey: .message) ?? "Ready to extract text."
+        processed = try c.decodeIfPresent(Bool.self, forKey: .processed) ?? false
+        isPurchase = try c.decodeIfPresent(Bool.self, forKey: .isPurchase) ?? false
+        source = try c.decodeIfPresent(ImportSource.self, forKey: .source) ?? .manual
+    }
 }

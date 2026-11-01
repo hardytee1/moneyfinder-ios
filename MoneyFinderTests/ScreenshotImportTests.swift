@@ -5,6 +5,19 @@ import XCTest
 @testable import MoneyFinder
 
 final class ScreenshotImportTests: XCTestCase {
+    func testLegacyDraftWithoutCaptureMetadataLoadsConservatively() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let id = UUID()
+        let folder = directory.appending(path: id.uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json = "{\"id\":\"\(id.uuidString)\",\"fingerprint\":\"legacy\",\"imageData\":null}".data(using: .utf8)!
+        try json.write(to: folder.appending(path: "draft.json"))
+        let drafts = try await ImportStore(directory: directory).drafts()
+        XCTAssertEqual(drafts.count, 1)
+        XCTAssertEqual(drafts[0].source, .manual)
+        XCTAssertFalse(drafts[0].isPurchase)
+    }
     func testRupiahGroupingProducesIntegerMinorUnits() {
         XCTAssertEqual(ImportValidation.amount("125.000", profile: .init(code: "IDR", fractionDigits: 0)), 125000)
     }
