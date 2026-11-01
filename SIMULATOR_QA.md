@@ -69,3 +69,31 @@ On 1 November 2026, a signed Debug build passed for the physical iPhone, the app
 
 
 Installer screenshots: [home button](docs/qa/2026-11-01/add-shortcut-button.png) · [Apple’s Add Shortcut confirmation](docs/qa/2026-11-01/shortcut-installer.png).
+
+
+## On-device image-model follow-up — 1 November 2026
+
+Xcode 27.1 / physical iPhone on iOS 27.2: 62 unit/integration checks and two focused UI checks passed. The UI checks cover retry preserving an edited merchant and recovered draft, explicit save, separate currency totals, and exact duplicate protection. UI readiness now waits for extraction state rather than the old success-message wording. No MoneyFinder simulator was launched for this work.
+
+The production extraction path now sends an oriented image attachment and supporting OCR to the default Apple on-device Foundation Model on iOS 27. Its live synthetic-image check passed for:
+
+| Input | Expected result verified |
+| --- | --- |
+| Paid restaurant receipt | IDR 60,000; Food |
+| Dinner bank transfer showing IDR 790,000.00 | IDR 790,000; Food |
+| Denpasar restaurant receipt, no printed currency, Grand Total 512.937, NOT PAID | IDR 512,937; Food; unpaid warning |
+| Indonesian bank transfer with car-service remarks | IDR 3,356,814; Transport |
+
+The fourth case was added after the 64-check run; the focused live-image test was then rerun successfully across all four cases. These are synthetic regression examples, not a broad model-accuracy evaluation. No real financial screenshots were committed or sent to a cloud service. Unit checks also validate normalized numeric outputs and preservation of existing review fields. The new model behavior is not yet separately verified on iOS 26's OCR-only fallback. The earlier simulator QA screenshots remain historical evidence, not screenshots of the new image-model build.
+
+Reproduce using an unlocked, trusted iOS 27+ phone with Apple Intelligence available. Set `PHONE_UDID` from `xcrun devicectl list devices` and `APPLE_TEAM` to your signing team, then run:
+
+```sh
+xcodebuild -project MoneyFinder.xcodeproj -scheme MoneyFinder \
+  -destination "platform=iOS,id=$PHONE_UDID" -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM="$APPLE_TEAM" -only-testing:MoneyFinderTests \
+  -only-testing:MoneyFinderUITests/MoneyFinderUITests/testIntentOCRReviewSaveAndExactDuplicateProtection \
+  -only-testing:MoneyFinderUITests/MoneyFinderUITests/testDraftSurvivesRelaunchAndCanBeDiscarded test
+```
+
+Older pending drafts are not silently overwritten: open one and tap Retry extraction to fill missing fields while retaining existing entries. Back Tap gesture/permissions and locked/background capture remain separate, unverified hardware checks.

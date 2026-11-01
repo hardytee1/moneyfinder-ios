@@ -43,6 +43,17 @@ enum ImportValidation {
         return unique.count == 1 ? unique.first : nil
     }
 
+    // The model resolves source locale/layout; this only validates its normalized numeric output.
+    static func normalizedAmount(_ raw: String, profile: CurrencyProfile) -> Int64? {
+        guard raw.range(of: #"^[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil else { return nil }
+        var value = raw
+        if profile.fractionDigits == 0, let dot = value.firstIndex(of: "."),
+           value[value.index(after: dot)...].allSatisfy({ $0 == "0" }) {
+            value = String(value[..<dot])
+        }
+        return try? CurrencyAmount.parseMinorUnits(value, profile: profile, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     static func date(_ raw: String) -> Date? {
         let formats = ["yyyy-MM-dd", "yyyy/MM/dd", "dd MMM yyyy", "d MMMM yyyy", "MM/dd/yyyy", "dd/MM/yyyy"]
         var candidates = Set<Date>()

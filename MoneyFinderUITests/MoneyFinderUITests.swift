@@ -73,6 +73,10 @@ final class MoneyFinderUITests: XCTestCase {
         openReceipt(reference: "draft")
         enter("importMerchant", "Kept Draft")
         choose("importCurrency", "IDR")
+        app.buttons["retryExtraction"].tap()
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["retryExtraction"])
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 45), .completed, app.debugDescription)
+        XCTAssertEqual(app.textFields["importMerchant"].value as? String, "Kept Draft")
         app.buttons["closeImport"].tap()
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "MONEYFINDER_UI_IMAGE")
@@ -197,8 +201,10 @@ final class MoneyFinderUITests: XCTestCase {
     }
 
     private func verifyOCR() {
-        let ready = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "unavailable", "could not finish", "Suggestions extracted")).firstMatch
-        XCTAssertTrue(ready.waitForExistence(timeout: 30), app.debugDescription)
+        let status = app.staticTexts["extractionStatus"]
+        XCTAssertTrue(status.waitForExistence(timeout: 10), app.debugDescription)
+        let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "ready"), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 45), .completed, app.debugDescription)
         let recognized = app.buttons["recognizedText"]
         reveal(recognized)
         recognized.tap()

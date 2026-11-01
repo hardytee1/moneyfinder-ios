@@ -68,3 +68,10 @@ Implemented native UI automation and verified manual save/Undo/edit/delete, peri
 The home-screen **Add Capture Shortcut** button opens the published Capture Spending installer in Apple’s Shortcuts app. Users confirm Add Shortcut; the Take Screenshot and MoneyFinder import actions are pre-connected. The same button appears in Imports → Set up Back Tap. Users still select Capture Spending for Back Tap in iOS Settings; no silent system-settings changes are attempted. The readable source and signed workflow are in Shortcuts/. A home-screen photo-picker replacement was discarded after the user clarified the request and is not included in this change.
 
 The native installer confirmation, updated setup/image-picker flow, and manual logging/editing regression tests passed. A signed Debug build was installed and activated on the physical iPhone on 1 November 2026. Hardware Back Tap execution remains unverified; the two MoneyFinder simulators were shut down to reduce Mac load.
+
+
+## Direct image interpretation
+
+On iOS 27+, the default Apple on-device Foundation Model receives the original image attachment, its orientation, and supporting Vision OCR. iOS 26 retains OCR-to-model extraction. No cloud provider, backend, or bundled third-party model is introduced.
+
+The model interprets source number formatting and returns a normalized numeric total plus transaction fields and category. Code validates numeric range/precision and supported values; it no longer requires exact OCR substrings or rejects all transfers. Unpaid or uncertain transactions retain suggestions with a warning and still require explicit Save. Inferred currency is identified in the review message. Retry extraction fills missing fields while preserving existing review entries, including drafts created by earlier builds.

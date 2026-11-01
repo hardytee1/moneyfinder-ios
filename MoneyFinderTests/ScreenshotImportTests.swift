@@ -198,6 +198,63 @@ final class ScreenshotImportTests: XCTestCase {
         XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, now: now, calendar: calendar))
     }
 
+    func testNormalizedModelAmountsDoNotDependOnSourceSeparators() throws {
+        let idr = try XCTUnwrap(ImportValidation.profile("IDR"))
+        XCTAssertEqual(ImportValidation.normalizedAmount("790000.00", profile: idr), 790000)
+        XCTAssertEqual(ImportValidation.normalizedAmount("512937", profile: idr), 512937)
+        XCTAssertNil(ImportValidation.normalizedAmount("790,000.00", profile: idr))
+        XCTAssertNil(ImportValidation.normalizedAmount("512937.5", profile: idr))
+        XCTAssertNil(ImportValidation.normalizedAmount("-1", profile: idr))
+        XCTAssertNil(ImportValidation.normalizedAmount("0", profile: idr))
+    }
+
+    func testUnpaidReceiptRetainsSuggestionsAndRetryPreservesEdits() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("Requires Foundation Models schema") }
+        let fields = ScreenshotFields(amount: "512.937", normalizedAmount: "512937", currency: "IDR",
+            merchant: "Sample Restaurant", dateText: "2026-10-28", category: "food", isPurchase: false)
+        let draft = ScreenshotExtraction.applying(fields, to: ImportDraft(fingerprint: "synthetic"))
+        XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), 512937)
+        XCTAssertEqual(draft.currencyCode, "IDR")
+        XCTAssertEqual(draft.category, "food")
+        XCTAssertTrue(draft.message.contains("unpaid"))
+        XCTAssertTrue(draft.message.contains("inferred"))
+        var edited = draft
+        edited.amount = "42"
+        edited.merchant = "My merchant"
+        edited.category = "shopping"
+        let retried = ScreenshotExtraction.applying(fields, to: edited)
+        XCTAssertEqual(retried.amount, "42")
+        XCTAssertEqual(retried.merchant, "My merchant")
+        XCTAssertEqual(retried.category, "shopping")
+    }
+
+    @MainActor
+    func testLiveImageExtractionOnDevice() async throws {
+        guard #available(iOS 27, *), SystemLanguageModel.default.isAvailable else {
+            throw XCTSkip("Requires iOS 27 on-device image model")
+        }
+        let cases: [(text: String, amount: Int64, category: String)] = [
+            ("SAMPLE RESTAURANT\n28 Oct 2026\nNoodles       50.000\nTea           10.000\nGrand Total   IDR 60.000\nPAID", 60000, "food"),
+            ("Transfer Successful\n28 Oct 2026\nIDR 790,000.00\nBeneficiary: SAMPLE RESTAURANT\nTransfer to bank account\nRemarks: Dinner payment", 790000, "food"),
+            ("SAMPLE RESTAURANT - DENPASAR BALI\n28 Oct 2026\nNoodles       435.800\nService       30.506\nTax           46.631\nGrand Total   512.937\nNOT PAID", 512937, "food"),
+            ("Transfer Berhasil\n28 Okt 2026\nIDR 3,356,814.00\nNama Penerima: SAMPLE AUTO SERVICE\nJenis Transaksi: Transfer ke rekening\nBerita: Pelunasan servis kopling mobil", 3356814, "transport")
+        ]
+        for sample in cases {
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 1000, height: 800)).pngData { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 1000, height: 800))
+                (sample.text as NSString).draw(
+                    in: CGRect(x: 40, y: 40, width: 920, height: 720),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 44), .foregroundColor: UIColor.black])
+            }
+            let draft = try await ScreenshotExtraction.extract(ImportDraft(fingerprint: "image-model-test", imageData: image))
+            XCTAssertEqual(try? CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), sample.amount, draft.message)
+            XCTAssertEqual(draft.currencyCode, "IDR", draft.message)
+            XCTAssertEqual(draft.category, sample.category, draft.message)
+            if sample.text.contains("NOT PAID") { XCTAssertTrue(draft.message.contains("unpaid"), draft.message) }
+        }
+    }
+
     @MainActor
     func testLiveStructuredModelWhenRuntimeSupportsIt() async throws {
         guard #available(iOS 26, *), SystemLanguageModel.default.isAvailable else {

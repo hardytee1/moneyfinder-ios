@@ -37,6 +37,11 @@ struct ImportReviewView: View {
                 Section {
                     if processing { ProgressView("Reading screenshot on device…") }
                     Text(draft.message)
+                        .accessibilityIdentifier("extractionStatus")
+                        .accessibilityValue(processing ? "processing" : "ready")
+                    Button("Retry extraction") { Task { await extract() } }
+                        .accessibilityIdentifier("retryExtraction")
+                        .disabled(processing || saving || alreadySaved)
                     if alreadySaved { Text("This screenshot has already been saved. Close this draft to remove its temporary image.").foregroundStyle(.orange) }
                 }
                 Section("Review expense") {
@@ -101,16 +106,23 @@ struct ImportReviewView: View {
                     catch { self.error = error.localizedDescription }
                 }
                 guard !draft.processed else { return }
-                processing = true
-                defer { processing = false }
-                do {
-                    if draft.imageData == nil { draft.imageData = try await ImportStore.shared.image(draft.id) }
-                    draft = try await ScreenshotExtraction.extract(draft)
-                    try await ImportStore.shared.save(draft)
-                } catch {
-                    self.error = "Couldn’t read this screenshot. Enter the details manually. \(error.localizedDescription)"
-                }
+                await extract()
             }
+        }
+    }
+
+    @MainActor
+    private func extract() async {
+        guard !processing, !saving else { return }
+        error = nil
+        processing = true
+        defer { processing = false }
+        do {
+            if draft.imageData == nil { draft.imageData = try await ImportStore.shared.image(draft.id) }
+            draft = try await ScreenshotExtraction.extract(draft)
+            try await ImportStore.shared.save(draft)
+        } catch {
+            self.error = "Couldn’t read this screenshot. Your entries are preserved. \(error.localizedDescription)"
         }
     }
 
