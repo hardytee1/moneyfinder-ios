@@ -2,68 +2,252 @@
 
 A private, on-device spending tracker built with SwiftUI.
 
-## What it does
+## Capture-first experience
 
-- Logs any kind of spending with an amount, date, and optional category.
-- Opens straight into a native amount-and-date form, with validation, save confirmation, and Undo.
-- Keeps weekly and monthly totals in a separate Insights screen, opened from the toolbar. Totals are separated by currency and stored scale; no currency conversion is performed.
-- Lets you move between weeks or months and review the entries in the selected period.
-- Lets you edit or delete an entry when something needs correcting.
-- Offers an optional daily local reminder at 8:00 PM in Settings, accessible from Insights.
-- Stores all data on the device with SwiftData. There is no account, backend, analytics, or cloud sync.
+First launch opens a five-step Capture Finder setup: explain Back Tap, choose automatic saving, install the ready-made shortcut, assign Back Tap, and test a new capture. Skip for now preserves the current step and opens the dashboard. Reopen setup from the dashboard card or Settings. Only a new incoming capture after the test starts can verify the shortcut handoff; MoneyFinder cannot inspect the Back Tap assignment itself.
 
-New entries default to Uncategorized. Categories can be changed later; historical categories are preserved. There is no sign-in flow.
+**Insights is home:** weekly/monthly totals, a prominent Needs review section, and saved entries. Totals remain separate by currency and stored scale, with no conversion. Use **Add → Manual spending** or **Add → Import screenshot** for the supporting entry paths. Manual entry retains validation, save confirmation and Undo; saved expenses can be edited or deleted. New entries default to Uncategorized, and historical categories are preserved.
 
-## Run it
+## User flowcharts
 
-1. Open `MoneyFinder.xcodeproj` in Xcode.
-2. Select the `MoneyFinder` scheme and an iPhone simulator.
-3. Press **Run**.
+These diagrams describe the implemented capture-first experience. System-controlled steps are marked **iOS**. Captures affect totals only after a successful automatic or explicit save. Notification/Wallet automation is guidance only; it does not currently deliver transactions to MoneyFinder.
 
-The project targets iOS 17 or later. For a physical iPhone, choose your development team and replace the example bundle identifier in the target’s Signing & Capabilities settings.
+### Main flow: capture to spending
 
-For automated checks, choose a disposable simulator UUID from `xcrun simctl list devices available` and replace `SIMULATOR_UUID` below. The script seeds a synthetic photo and runs the unit/integration and native UI suites. Use iOS 27.0 for the live model check; iOS 26.5 has a simulator model-service failure, although the OCR/manual fallback was verified there.
-
-```sh
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
-  scripts/test-simulator.sh SIMULATOR_UUID \
-  -derivedDataPath /tmp/MoneyFinder-QA
+```mermaid
+flowchart TD
+    A([Open MoneyFinder]) --> B{First launch?}
+    B -->|Yes| C[Guided capture setup]
+    B -->|No| D[Insights dashboard]
+    C -->|Finish or skip| D
+    D --> E{User action}
+    E -->|View spending| F[Week or Month totals and entries]
+    E -->|Manual spending| G[Add amount, date and optional category]
+    G --> H[Explicit Save with Undo]
+    H --> D
+    E -->|Import screenshot| I[iOS photo picker]
+    I --> J[Review-only image draft]
+    J --> R[Needs review]
+    E -->|Return to payment app| K[Show completed payment or receipt]
+    K --> L[Back Tap runs Capture Spending]
+    L --> M[Persist new capture and intake permission]
+    M --> N[On-device extraction]
+    N --> O{Eligible new capture with auto-save enabled?}
+    O -->|No| R
+    O -->|Yes| P{Exact or possible duplicate?}
+    P -->|Yes| R
+    P -->|No| Q[Persist attempt and revalidate at commit]
+    Q -->|Commit fails| R
+    Q -->|Commit succeeds| S[Add expense to totals and clean up image]
+    S --> T[Added confirmation with saved amount]
+    T -->|Done| D
+    T -->|Edit| U[Edit saved expense]
+    U --> D
+    T -->|Undo| V[Remove exact saved expense and restore review-only draft]
+    V --> R
+    R --> W[Correct, retry, save, close or discard]
+    W --> D
 ```
 
-## Project layout
+### Onboarding and Back Tap assignment
 
-- `Models`: the SwiftData expense model and integer-minor-unit currency handling.
-- `Services`: weekly/monthly period aggregation and fixed-time local reminder scheduling.
-- `Views`: the default logging form, optional Insights screen, entry editor, period summary, and reminder settings.
-- `MoneyFinderTests`: currency, period-boundary, reminder-component, persistence, import, and live model checks.
-- `MoneyFinderUITests`: native simulator workflows and a synthetic receipt fixture.
-- `scripts/test-simulator.sh`: seeds the Photos fixture and runs the suites with simulator ad-hoc signing.
+```mermaid
+flowchart TD
+    A[First launch or reopen setup] --> B[Resume saved step]
+    B --> C[1. Explain Back Tap and on-device processing]
+    C --> D[2. Choose automatic saving or review every capture]
+    D --> E[3. Add Capture Shortcut]
+    E --> F{iOS opens installer?}
+    F -->|No| G[Show opening error and allow retry]
+    G --> E
+    F -->|Yes| H[iOS Shortcuts: confirm Add Shortcut]
+    H --> I[Return to MoneyFinder]
+    I --> J[4. Open iOS Settings manually]
+    J --> K[Accessibility → Touch → Back Tap → Double Tap]
+    K --> L[Select Capture Spending]
+    L --> M[5. Begin test and record start time]
+    M --> N[Trigger a capture and return]
+    N --> O{New intake event after test began?}
+    O -->|No or only old drafts| P[Keep setup unverified]
+    P --> N
+    O -->|Yes| Q[Show New capture received]
+    Q --> R[Finish and mark handoff tested]
+    R --> S[Dashboard opens pending result]
+    B -->|Skip at any step| T[Preserve progress and choices]
+    T --> U[Dashboard with setup card]
+    U -->|Reopen from card or Settings| B
+    M -->|Set up later| T
+```
 
-The Debug build supports `-seedSampleData`, `-showInsights`, `-showImports`, and `-showAddExpense` (focus the main amount field) launch arguments for visual QA. These paths are excluded from Release builds.
+The implementation restores the saved step directly; the numbered sequence shows the full journey. Receiving a new capture verifies the shortcut handoff, not an inspection of the user's Back Tap assignment. Incoming review waits until setup is dismissed.
 
-The interface uses system SwiftUI navigation, forms, buttons, date pickers, segmented controls, and sheets. Control appearance follows the installed OS. Simulator verification used Xcode 27.1 with the iOS 27.1 SDK and iOS 27.0/26.5 runtimes; see [SIMULATOR_QA.md](SIMULATOR_QA.md) for coverage and limits. Dark appearance and Dynamic Type use semantic system styles, with adaptive light/dark accent colors.
+### Extraction, fallback and automatic-save eligibility
 
+```mermaid
+flowchart TD
+    A[Load private screenshot] --> B{Previously processed?}
+    B -->|Yes| C[Restore last persisted fields]
+    C -->|User chooses Retry| D[Recognize text with Vision]
+    B -->|No| D
+    D -->|OCR error| E[Show reading error and keep manual review]
+    D --> F{On-device model available?}
+    F -->|No| E
+    F -->|Yes, iOS 27 or later| G[Interpret oriented image plus OCR]
+    F -->|Yes, iOS 26 with readable OCR| H[Interpret OCR text]
+    G --> I{Image request succeeds?}
+    I -->|Yes| J[Normalize amount and unambiguous date; suggest category]
+    I -->|No| K{Eligible image failure and readable OCR?}
+    K -->|Yes| H
+    K -->|No| E
+    H -->|Text request fails| E
+    H -->|Text request succeeds| J
+    J --> L[Apply missing fields and preserve existing entries]
+    L --> M{New capture, opt-in at intake and still enabled?}
+    M -->|No| E
+    M -->|Yes| N{Successful completed outgoing expense with valid fields and explicit currency?}
+    N -->|No, including inferred currency| E
+    N -->|Yes| O{Already attempted, exact duplicate or similar expense?}
+    O -->|Yes| E
+    O -->|No| P[Persist automatic attempt before financial write]
+    P --> Q[Commit rechecks eligibility and duplicates]
+    Q -->|Success| R[Added confirmation]
+    Q -->|Failure| E
+```
 
-## Screenshot import and Back Tap
+A retry fills missing fields; it does not automatically save a previously processed review draft. Old, manual and previously opted-out drafts cannot be promoted by enabling auto-save or resending identical pending bytes. Rate limits, cancellation and service failures do not start another request. A text-model rejection stops extraction. Ambiguous/missing dates remain for review; category uncertainty alone may remain Uncategorized.
 
-Tap **Add Capture Shortcut** on the home screen (or in **Imports → Set up Back Tap**), then confirm **Add Shortcut** in Apple’s Shortcuts app. The ready-made **Capture Spending** workflow already connects **Take Screenshot → MoneyFinder: Import Screenshot**; users do not build the actions themselves. This installer requires internet access and iOS 18 or later.
+### Review, duplicate protection and recovery
 
-Then assign **Capture Spending** in **Settings → Accessibility → Touch → Back Tap → Double Tap**. iOS still requires this one-time system setting. Open **Imports** to review drafts or import an existing image. Assigning the system Screenshot action alone does not send anything to MoneyFinder. The app attempts to open the incoming draft automatically; pending drafts also remain accessible in Imports.
+```mermaid
+flowchart TD
+    A[Needs review or pending import] --> B[Open screenshot, fields and warnings]
+    B --> C{Exact screenshot already saved?}
+    C -->|Yes| D[Disable another save; Close retries cleanup]
+    C -->|No| E[Correct amount, currency, date, merchant and category]
+    E --> F{Valid required fields?}
+    F -->|No| E
+    F -->|Yes| G{Same date, amount and currency already saved?}
+    G -->|Yes| H{User confirms separate expense?}
+    H -->|No| B
+    H -->|Yes| I[Explicit Save]
+    G -->|No| I
+    I --> J[Revalidate and write expense]
+    J -->|Failure| K[Keep draft and show error]
+    K --> B
+    J -->|Success| L[Remove temporary image and draft]
+    L -->|Success| M[Return to dashboard; totals include expense]
+    L -->|Cleanup failure| N[Expense remains saved; prevent duplicate save]
+    N --> D
+    D -->|Cleanup succeeds| M
+    D -->|Cleanup fails| K
+    B -->|Close| O[Persist edited draft and dismiss]
+    O --> P[Resume later from Needs review or Imports]
+    P --> B
+    B -->|Discard| Q{Confirm discard?}
+    Q -->|Cancel| B
+    Q -->|Yes| R[Remove private image and draft]
+    R -->|Success| S[Dismiss without adding spending]
+    R -->|Failure| K
+    B -->|App terminates| T[Keep image and last persisted draft state]
+    T --> P
+```
 
-Screenshots are stored privately on device before processing. On iOS 27+, Apple's on-device Foundation Model receives the screenshot directly alongside supporting Vision OCR and suggests transaction details and a category. On iOS 26, it interprets OCR text only. If image analysis declines or cannot process a screenshot and OCR text is available, the app makes one text-only on-device model request and identifies that fallback in the review message. Rate limits and service failures do not trigger another request. If the model is unavailable, or extraction fails, recognized text and manual fields remain available. Declined documents, input limits, busy-model responses, timeouts, and unsupported-language errors show specific guidance without exposing private model debug content. No screenshot or OCR text is uploaded. The Shortcut action requires iOS 18; manual entry and in-app image import retain iOS 17 support.
+Photos originals are untouched. Latest edits since the last persistence may be lost on abrupt termination. If an automatic attempt is interrupted, it returns conservatively to review; an expense already committed remains protected against repeat saving. Undo removes the specific automatically saved expense, and its restored draft is not automatically saved again.
 
-Review and explicitly save each import before it affects totals. Missing dates/currencies require input. Exact screenshot repeats are detected using a fingerprint; matching date/amount/currency entries prompt a duplicate warning. The first release supports one purchase per image and IDR, USD, EUR, GBP, SGD, AUD, or JPY in import review; manual spending retains the existing app currency behavior. Transfers paying for goods or services can be expenses. Unpaid receipts and uncertain transactions retain extracted fields with a payment warning; they are never saved automatically. Amount normalization and category interpretation are performed by the model, with numeric and supported-value validation in code. Model suggestions can be wrong and must be checked against the image.
+### Supporting flows: Insights, manual entry, editing and settings
 
-**Retry extraction** fills missing fields while preserving existing amounts, currency selections, merchants, dates, and assigned categories. Use it to reprocess drafts created by an older build. **Close** keeps the edited draft for later. **Discard Import** removes it. Saving removes the app's temporary image; Photos originals remain untouched. If cleanup fails after saving, the fingerprint prevents the same draft from saving again and Close retries cleanup.
+```mermaid
+flowchart TD
+    A[Insights dashboard] --> B{Choose action}
+    B -->|Week or Month| C[Reset selection to current period]
+    C --> D[Show currency-separated totals and entries]
+    D -->|Previous| E[Move backward one period]
+    E --> D
+    D -->|Next, until current period| F[Move toward current period]
+    F --> D
+    D -->|No entries| G[Show No Spending state]
+    B -->|Add manual spending| H[Amount, past-or-today date, optional category]
+    H --> I{Positive valid amount?}
+    I -->|No| J[Disable Save and show validation]
+    J --> H
+    I -->|Yes| K[Save with confirmation and Undo]
+    K -->|Save failure| H
+    K -->|Done| A
+    K -->|Undo| L[Remove last manual save; preserve newer form edits]
+    L --> H
+    D -->|Tap or swipe Edit| M[Edit amount, date, note or category]
+    M -->|Save succeeds| A
+    M -->|Save fails| N[Keep edits and show error]
+    N --> M
+    M -->|Cancel with changes| O{Discard changes?}
+    O -->|Keep editing| M
+    O -->|Discard| A
+    D -->|Delete| P{Confirm permanent deletion?}
+    M -->|Delete| P
+    P -->|Cancel| A
+    P -->|Confirm| Q[Delete and refresh totals; rollback on failure]
+    Q --> A
+    B -->|Settings| R[Auto-save preference, setup and optional automation guidance]
+    R -->|Daily reminder on| S{iOS notification permission allowed?}
+    S -->|No| T[Permission prompt or app Settings guidance]
+    S -->|Yes| U[Schedule optional daily 8 PM reminder]
+    U -->|Off| V[Cancel scheduled reminder]
+    R -->|Notification or Wallet guidance| W[Open official setup information; no transaction ingestion]
+```
 
-### Validation and remaining device checks
+## Back Tap setup
 
-Simulator QA on 31 October 2026 passed 65 checks (59 unit/integration tests and 6 UI tests) on iOS 27.0, including a live Foundation Models structured-generation check. Automated coverage includes Vision reading a synthetic receipt, draft deduplication/recovery/cleanup, amount/date validation, categories/fingerprints, and opening a legacy SwiftData store without relabeling historical expenses. The existing currency, period, reminder, persistence, and amount-field suites are included.
+During setup, tap **Add Capture Shortcut**, then confirm **Add Shortcut** in Apple’s Shortcuts app. The published shortcut is named **Capture Spending** and already connects **Take Screenshot → MoneyFinder: Import Screenshot**. Installing it requires internet and iOS 18 or later; users do not assemble actions.
 
-Back Tap capture timing, Shortcut first-use permissions and app handoff, locked-device behavior, must still be checked on an unlocked physical iPhone. Direct image-based Foundation Models extraction has now been exercised on the physical phone using synthetic examples; see SIMULATOR_QA.md for the exact coverage. A signed Debug build was installed and activated on Hardy’s iPhone on 1 November 2026. This proves installation and launch; the actual Back Tap gesture and capture workflow still need to be exercised on the phone. Configure your own Signing & Capabilities team for other checkouts. These checks must pass before calling the Back Tap integration device-verified.
+In iOS Settings, choose **Accessibility → Touch → Back Tap → Double Tap → Capture Spending**. iOS requires the user to make this selection. The app does not claim to assign Back Tap or open an unsupported Back Tap settings destination. The ordinary Screenshot system action alone does not send an image to MoneyFinder.
 
+Show a completed payment or receipt and trigger the shortcut. MoneyFinder stores the image privately and routes it to processing. Captures arriving during setup or another modal wait until that screen is dismissed. Pending items remain accessible from **Needs review** or **Review screenshots**.
 
-The 31 October simulator pass also fixed import keyboard dismissal and amounts returned with explicit currency labels. See [SIMULATOR_QA.md](SIMULATOR_QA.md) for screenshots and the distinction between simulator checks and remaining physical-device validation. UI test storage and synthetic intake are opt-in DEBUG paths and are excluded from Release builds.
+## Automatic saving and review
 
+Automatic saving is opt-in and can be changed in Settings. The preference is recorded when a new Shortcut capture arrives. Enabling it later does not upgrade old, manual, or previously opted-out drafts; receiving the same pending image again does not promote it either.
 
-The ready-made installer and its readable workflow source are documented in [Shortcuts/README.md](Shortcuts/README.md). The installer was verified by adding the workflow through the native Shortcuts confirmation screen, then returning to MoneyFinder with an unfinished manual expense preserved.
+A successful extraction identifying a completed outgoing expense, with a valid amount/currency/date/category and no exact or possible duplicate, may be saved automatically. Uncategorized is valid. The app shows **Added to Insights** with the amount and **Undo**, **Edit**, and **Done** actions. Undo removes that exact expense and restores a review-only draft. Edit opens the saved expense and returns to the dashboard afterward.
+
+Unpaid/unclear transactions, inferred currencies, missing fields, unavailable/failed extraction, and possible duplicates stay in Needs review without affecting totals. Category suggestions can be changed later. Exact screenshot fingerprints prevent repeat saves; the same date/amount/currency requires an explicit manual duplicate override. Automatic commits never override similar duplicates.
+
+Every automatic attempt is persisted before its ledger commit. Interrupted/attempted captures return conservatively to manual review. A successful expense save remains saved even if temporary-image cleanup fails; duplicate protection prevents another ledger write. Cleanup can be retried and is idempotent.
+
+**Retry extraction** fills missing fields while preserving existing review entries. **Close** persists the draft; **Discard Import** removes it. Latest edits made since the last persistence may be lost if the app terminates abruptly. Saving or discarding removes MoneyFinder’s private image copy; Photos originals remain untouched.
+
+## On-device AI
+
+The model normalizes both numeric totals and unambiguous transaction dates; timestamps and localized month names are interpreted by the model, while invalid or future dates are rejected.
+
+On iOS 27+, the default Apple Foundation Model receives the oriented image and supporting Vision OCR. iOS 26 interprets OCR text only. Eligible image failures can make one fresh text-only on-device request; both requests retain Apple’s normal protections. Rate limits, cancellation and service failures do not trigger another request. Fallback is identified in review, and declines/input limits/timeouts/unsupported languages have specific guidance without exposing private debug contents.
+
+Model suggestions can be wrong. Users can leave automatic saving off and review every capture, or correct/Undo automatically saved entries. One transaction per image is supported. Import review supports IDR, USD, EUR, GBP, SGD, AUD and JPY. No screenshot or OCR text is uploaded. Older/unavailable model devices retain OCR and manual entry. Manual entry and image import support iOS 17; the Shortcut intent requires iOS 18.
+
+## Notifications and privacy
+
+Captured expenses receive in-app Added feedback; pending items appear in Needs review. Settings includes optional setup guidance and official Apple links for iOS 27 notification automations and Wallet transaction triggers. **Automatic bank-notification intake and transaction detection are not implemented.** Do not pass notification text to the image-import action. Notifications may describe income, failed payments, refunds or duplicates.
+
+The daily 8 PM reminder remains optional and off by default. It is not a transaction-detection mechanism. Notification permissions remain controlled by iOS.
+
+All expense data stays on device using SwiftData and private draft storage. There is no account, backend, analytics or cloud sync.
+
+## Build and verify
+
+Open MoneyFinder.xcodeproj and select the MoneyFinder scheme. For a physical iPhone, configure your signing team. Keep the current bundle identifier if using the published shortcut; a different identifier requires a matching workflow.
+
+Set PHONE_UDID from xcrun devicectl list devices and APPLE_TEAM to your signing team:
+
+```sh
+xcodebuild -project MoneyFinder.xcodeproj -scheme MoneyFinder \
+  -destination "platform=iOS,id=$PHONE_UDID" -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM="$APPLE_TEAM" -only-testing:MoneyFinderTests \
+  -only-testing:MoneyFinderUITests/MoneyFinderUITests/testOnboardingSkipResumeAndNewCaptureVerification \
+  -only-testing:MoneyFinderUITests/MoneyFinderUITests/testAutomaticCaptureUndoReturnsToPendingReviewWithoutResaving \
+  -only-testing:MoneyFinderUITests/MoneyFinderUITests/testAutomaticCaptureEditReturnsToDashboard test
+```
+
+DEBUG UI tests require -uiTesting and a valid MONEYFINDER_UI_SESSION UUID. Expense/draft storage and capture/reminder preferences are isolated by session. Add -testOnboarding to exercise first-use setup; other UI tests bypass the initial wizard. Synthetic intake invokes the real App Intent. These helpers are excluded from Release builds. The Photos-selection test requires an explicitly seeded synthetic library; it must not select a personal image on an unseeded phone.
+
+See [SIMULATOR_QA.md](SIMULATOR_QA.md) for exact device checks, historical simulator evidence, and remaining hardware limits. Back Tap gesture timing, first-use execution permission, and locked/background delivery require separate hardware validation. Passing an App Intent fixture does not prove every OS capture condition.
+
+Shortcut source, signed workflow and publication instructions: [Shortcuts/README.md](Shortcuts/README.md).

@@ -4,9 +4,19 @@ import SwiftData
 /// The only draft-to-ledger boundary. Revalidates fields and duplicates at save time.
 @MainActor
 enum ImportExpenseCommit {
+    static func automaticallyEligible(_ draft: ImportDraft, now: Date = .now, calendar: Calendar = .autoupdatingCurrent) -> Bool {
+        guard !draft.fingerprint.isEmpty, !draft.currencyInferred, draft.source == .capture, draft.automaticSaveAllowed, !draft.automaticSaveAttempted,
+              draft.extractionSucceeded, draft.isPurchase,
+              let profile = ImportValidation.profile(draft.currencyCode),
+              let amount = try? CurrencyAmount.parseMinorUnits(draft.amount, profile: profile), amount > 0,
+              let date = draft.date, date <= SpendingDate.canonicalDate(from: now, calendar: calendar),
+              ExpenseCategory(rawValue: draft.category) != nil else { return false }
+        return true
+    }
     @discardableResult
-    static func save(_ draft: ImportDraft, in context: ModelContext, allowSimilar: Bool, now: Date = .now, calendar: Calendar = .autoupdatingCurrent) throws -> Expense {
-        guard !draft.fingerprint.isEmpty,
+    static func save(_ draft: ImportDraft, in context: ModelContext, allowSimilar: Bool, now: Date = .now, calendar: Calendar = .autoupdatingCurrent, automatic: Bool = false) throws -> Expense {
+        guard (!automatic || automaticallyEligible(draft, now: now, calendar: calendar)),
+              !draft.fingerprint.isEmpty,
               let profile = ImportValidation.profile(draft.currencyCode),
               let amount = try? CurrencyAmount.parseMinorUnits(draft.amount, profile: profile),
               let date = draft.date, date <= SpendingDate.canonicalDate(from: now, calendar: calendar),
@@ -18,7 +28,7 @@ enum ImportExpenseCommit {
         let similar = FetchDescriptor<Expense>(predicate: #Predicate {
             $0.amountMinorUnits == amount && $0.currencyCode == code && $0.occurredAt == date
         })
-        if !allowSimilar, try context.fetchCount(similar) > 0 { throw CommitError.similarExpense }
+        if (!allowSimilar || automatic), try context.fetchCount(similar) > 0 { throw CommitError.similarExpense }
         let expense = Expense(amountMinorUnits: amount, currencyCode: profile.code,
                               currencyFractionDigits: profile.fractionDigits, occurredAt: date)
         expense.categoryRawValue = draft.category

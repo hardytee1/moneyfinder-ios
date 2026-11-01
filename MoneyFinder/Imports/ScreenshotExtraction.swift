@@ -13,7 +13,7 @@ struct ScreenshotFields {
     var currency: String
     @Guide(description: "Exact merchant name copied from input; empty if unclear")
     var merchant: String
-    @Guide(description: "Exact transaction date text copied from input; empty if unclear")
+    @Guide(description: "Transaction date normalized to yyyy-MM-dd, omitting time. Empty if absent or ambiguous; never substitute today.")
     var dateText: String
     @Guide(description: "One of uncategorized, food, groceries, transport, shopping, bills, entertainment, health, other")
     var category: String
@@ -34,6 +34,8 @@ enum ScreenshotExtraction {
 
     static func extract(_ original: ImportDraft) async throws -> ImportDraft {
         var draft = original
+        draft.extractionSucceeded = false
+        draft.currencyInferred = true
         guard let data = draft.imageData else { return draft }
         draft.recognizedText = try await ScreenshotOCR.recognize(data)
         draft.processed = true
@@ -53,7 +55,7 @@ enum ScreenshotExtraction {
                 Transfers can pay for expenses: use their remarks and beneficiary context, not just the word transfer.
                 Extract visible fields even for unpaid or uncertain transactions; flag those with isPurchase=false.
                 For non-financial screenshots leave all transaction fields empty and category uncategorized.
-                Copy amount, merchant and dateText from the source; normalizedAmount is the numeric interpretation.
+                Copy amount and merchant from the source. Normalize dateText to yyyy-MM-dd from the document date, excluding the time. Leave ambiguous dates empty; never substitute today. normalizedAmount is the numeric interpretation.
                 """
             let result: ScreenshotFields
             var usedTextFallback = false
@@ -165,11 +167,14 @@ enum ScreenshotExtraction {
         if !result.isPurchase { messages.append("Payment may be unpaid or may not be an expense. Confirm before saving.") }
         if draft.amount.isEmpty { messages.append("Amount could not be determined. Enter it or retry.") }
         if draft.currencyCode.isEmpty { messages.append("Currency could not be determined. Choose it manually.") }
-        if !code.isEmpty, !ImportValidation.hasCurrencyEvidence(code, in: draft.recognizedText) {
+        draft.currencyInferred = !ImportValidation.hasCurrencyEvidence(code, in: draft.recognizedText) || draft.currencyCode != code
+        if !code.isEmpty, draft.currencyInferred {
             messages.append("Currency was inferred from the screenshot; verify it.")
         }
         if draft.category == "uncategorized" { messages.append("Category is uncertain; you can choose it later.") }
         draft.message = messages.joined(separator: " ")
+        draft.isPurchase = result.isPurchase
+        draft.extractionSucceeded = !result.amount.isEmpty || !result.normalizedAmount.isEmpty || !result.currency.isEmpty || !result.dateText.isEmpty || result.isPurchase
         return draft
     }
 

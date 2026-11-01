@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct ImportInboxView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -8,11 +9,12 @@ struct ImportInboxView: View {
     @State private var photo: PhotosPickerItem?
     @State private var error: String?
     @State private var isLoading = false
+    @State private var showsSetup = false
 
     var body: some View {
         List {
             Section {
-                NavigationLink("Set up Back Tap", destination: ImportSetupView())
+                Button("Set up Capture Finder") { showsSetup = true }
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label("Import Screenshot", systemImage: "photo.badge.plus")
                 }.disabled(isLoading)
@@ -33,6 +35,7 @@ struct ImportInboxView: View {
             }
             if let error { Section { Text(error).foregroundStyle(.red) } }
         }
+        .sheet(isPresented: $showsSetup) { CaptureOnboardingView() }
         .navigationTitle("Imports")
         .task { await reload() }
         .onChange(of: scenePhase) { _, phase in
@@ -51,7 +54,7 @@ struct ImportInboxView: View {
                 } catch { self.error = error.localizedDescription }
             }
         }
-        .sheet(item: $selected, onDismiss: { Task { await reload() } }) { draft in
+        .sheet(item: $selected, onDismiss: { Task { await reload(); NotificationCenter.default.post(name: .init("MoneyFinderReviewDismissed"), object: nil) } }) { draft in
             ImportReviewView(draft: draft)
         }
     }
@@ -59,29 +62,5 @@ struct ImportInboxView: View {
     private func reload() async {
         do { drafts = try await ImportStore.shared.drafts(); error = nil }
         catch { self.error = "Couldn’t load imports: \(error.localizedDescription)" }
-    }
-}
-
-struct ImportSetupView: View {
-    var body: some View {
-        List {
-            Section("1. Add the shortcut") {
-                AddCaptureShortcutButton()
-                Text("Tap Add Capture Shortcut, then confirm Add Shortcut in Apple’s Shortcuts app. The screenshot and MoneyFinder import actions are already connected.")
-            }
-            Section("2. Choose Back Tap") {
-                Text("Open Settings → Accessibility → Touch → Back Tap → Double Tap, then select Capture Spending.")
-                Text("MoneyFinder can prepare the shortcut for you. iOS requires you to choose the Back Tap assignment in Settings.")
-            }
-            Section("Capture and review") {
-                Text("With a receipt or completed payment on screen, double-tap the back of your iPhone. Open MoneyFinder → Imports to review and save the draft.")
-                Text("Choose the shortcut in Back Tap settings. Choosing only the Screenshot system action does not send the image to MoneyFinder.")
-                Text("Back Tap requires a supported iPhone. Unlock your phone first. You can also import an existing image from Imports.")
-            }
-            Section("On-device processing") {
-                Text(ScreenshotExtraction.availabilityMessage)
-                Text("MoneyFinder does not upload screenshots. Imported images are removed from its private storage after saving or discarding the draft. Originals in Photos are untouched.")
-            }
-        }.navigationTitle("Back Tap Setup")
     }
 }

@@ -13,6 +13,9 @@ struct ImportReviewView: View {
     @State private var error: String?
     @State private var duplicateAcknowledged = false
     @State private var confirmsDiscard = false
+    @State private var autoSavedExpense: Expense?
+    @State private var showsAdded = false
+    @State private var showsEditor = false
 
     private var profile: CurrencyProfile? { ImportValidation.profile(draft.currencyCode) }
     private var amount: Int64? {
@@ -27,6 +30,7 @@ struct ImportReviewView: View {
                 && Calendar.current.isDate($0.occurredAt, inSameDayAs: date)
         }
     }
+    private var autoSaveEligible: Bool { ImportExpenseCommit.automaticallyEligible(draft) && !alreadySaved && !similar }
 
     var body: some View {
         NavigationStack {
@@ -91,7 +95,19 @@ struct ImportReviewView: View {
                         .disabled(processing || saving || alreadySaved || amount == nil || draft.date == nil || (similar && !duplicateAcknowledged))
                 }
             }
+            .onAppear { CapturePresentation.reviewCount += 1 }
+            .onDisappear { CapturePresentation.reviewCount = max(0, CapturePresentation.reviewCount - 1) }
             .interactiveDismissDisabled()
+            .alert("Added to Insights", isPresented: $showsAdded) {
+                Button("Undo", role: .destructive) { Task { await undoAutomaticSave() } }
+                Button("Edit") { showsEditor = true }
+                Button("Done", role: .cancel) { dismiss() }
+            } message: {
+                if let expense = autoSavedExpense {
+                    Text("\(CurrencyAmount.formatted(minorUnits: expense.amountMinorUnits, profile: .init(code: expense.currencyCode, fractionDigits: expense.currencyFractionDigits))) was saved automatically. You can edit or undo this entry.")
+                }
+            }
+            .sheet(isPresented: $showsEditor, onDismiss: { dismiss() }) { if let expense = autoSavedExpense { ExpenseEditorView(expense: expense) } }
             .confirmationDialog("Discard this screenshot and draft?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
                     Task {
@@ -107,6 +123,7 @@ struct ImportReviewView: View {
                 }
                 guard !draft.processed else { return }
                 await extract()
+                await autoSaveIfEnabled()
             }
         }
     }
@@ -143,5 +160,42 @@ struct ImportReviewView: View {
         catch { self.error = error.localizedDescription; return }
         do { try await ImportStore.shared.remove(draft.id); dismiss() }
         catch { self.error = "Expense saved. Close this draft to retry temporary image cleanup." }
+    }
+
+    private func autoSaveIfEnabled() async {
+        guard CapturePreferences.defaults.bool(forKey: CapturePreferences.autoSaveKey), error == nil, autoSaveEligible else { return }
+        saving = true
+        defer { saving = false }
+        let candidate = draft
+        draft.automaticSaveAttempted = true
+        do {
+            // Persist the attempt before committing: an interruption returns this capture to manual review.
+            try await ImportStore.shared.save(draft)
+            autoSavedExpense = try ImportExpenseCommit.save(candidate, in: context, allowSimilar: false, automatic: true)
+            do {
+                try await ImportStore.shared.remove(draft.id)
+            } catch {
+                self.error = "Added to Insights. The temporary capture is still awaiting cleanup."
+            }
+            showsAdded = true
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func undoAutomaticSave() async {
+        guard let expense = autoSavedExpense else { return }
+        context.delete(expense)
+        do {
+            try context.save()
+            autoSavedExpense = nil
+            draft.message = "Automatic save undone. Review this capture before saving it again."
+            do { try await ImportStore.shared.save(draft) }
+            catch { self.error = "The entry was undone, but the capture draft could not be restored: \(error.localizedDescription)" }
+            showsAdded = false
+        } catch {
+            context.rollback()
+            self.error = "The saved entry could not be undone. It remains in Insights."
+        }
     }
 }
