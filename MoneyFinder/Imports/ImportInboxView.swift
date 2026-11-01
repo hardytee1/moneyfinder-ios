@@ -79,7 +79,7 @@ struct ImportSetupView: View {
             Section("3. Choose Back Tap") {
                 Text("Open Settings → Accessibility → Touch → Back Tap → Double Tap, then select Capture Spending.")
                 Text("MoneyFinder cannot assign Back Tap for you. Use this path if a direct Settings link is unavailable on your iOS version.")
-                Button("Open MoneyFinder Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                Text("MoneyFinder cannot open the Back Tap destination directly. This app-settings URL, when available, only opens MoneyFinder’s own settings. Use the path above.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Capture and review") {
                 Text("With a completed payment on screen, double-tap the back of your iPhone. Eligible captures show an Added confirmation; uncertain captures appear in Needs review.")
