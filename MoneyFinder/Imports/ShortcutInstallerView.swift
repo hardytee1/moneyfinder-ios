@@ -30,3 +30,8 @@ struct AddCaptureShortcutButton: View {
         }
     }
 }
+
+enum CapturePreferences {
+    static let autoSaveKey = "captureAutoSaveEnabled"
+    static let onboardingKey = "captureSetupCompleted"
+}

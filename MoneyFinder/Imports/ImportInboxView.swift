@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct ImportInboxView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -63,18 +64,25 @@ struct ImportInboxView: View {
 }
 
 struct ImportSetupView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var autoSave = UserDefaults.standard.bool(forKey: CapturePreferences.autoSaveKey)
     var body: some View {
         List {
             Section("1. Add the shortcut") {
                 AddCaptureShortcutButton()
-                Text("Tap Add Capture Shortcut, then confirm Add Shortcut in Apple’s Shortcuts app. The screenshot and MoneyFinder import actions are already connected.")
+                Text("Tap Add Capture Shortcut, then confirm Add Shortcut in Apple’s Shortcuts app. The ready-made Capture Spending shortcut is already connected to MoneyFinder.")
             }
-            Section("2. Choose Back Tap") {
+            Section("2. Choose automatic saving") {
+                Toggle("Automatically save eligible captures", isOn: $autoSave)
+                Text("Only completed outgoing expenses with a valid amount, currency, date, and no duplicate are saved. Unclear captures remain in Needs review.").font(.caption)
+            }
+            Section("3. Choose Back Tap") {
                 Text("Open Settings → Accessibility → Touch → Back Tap → Double Tap, then select Capture Spending.")
-                Text("MoneyFinder can prepare the shortcut for you. iOS requires you to choose the Back Tap assignment in Settings.")
+                Text("MoneyFinder cannot assign Back Tap for you. Use this path if a direct Settings link is unavailable on your iOS version.")
+                Button("Open MoneyFinder Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             }
             Section("Capture and review") {
-                Text("With a receipt or completed payment on screen, double-tap the back of your iPhone. Open MoneyFinder → Imports to review and save the draft.")
+                Text("With a completed payment on screen, double-tap the back of your iPhone. Eligible captures show an Added confirmation; uncertain captures appear in Needs review.")
                 Text("Choose the shortcut in Back Tap settings. Choosing only the Screenshot system action does not send the image to MoneyFinder.")
                 Text("Back Tap requires a supported iPhone. Unlock your phone first. You can also import an existing image from Imports.")
             }
@@ -82,6 +90,8 @@ struct ImportSetupView: View {
                 Text(ScreenshotExtraction.availabilityMessage)
                 Text("MoneyFinder does not upload screenshots. Imported images are removed from its private storage after saving or discarding the draft. Originals in Photos are untouched.")
             }
-        }.navigationTitle("Back Tap Setup")
+        }
+        .navigationTitle("Capture Finder Setup")
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { UserDefaults.standard.set(autoSave, forKey: CapturePreferences.autoSaveKey); UserDefaults.standard.set(true, forKey: CapturePreferences.onboardingKey); dismiss() } } }
     }
 }

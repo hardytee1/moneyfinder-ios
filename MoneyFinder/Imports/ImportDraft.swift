@@ -14,4 +14,5 @@ struct ImportDraft: Codable, Identifiable {
     var category = "uncategorized"
     var message = "Ready to extract text."
     var processed = false
+    var isPurchase = false
 }

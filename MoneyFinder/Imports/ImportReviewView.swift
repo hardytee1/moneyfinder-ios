@@ -27,6 +27,7 @@ struct ImportReviewView: View {
                 && Calendar.current.isDate($0.occurredAt, inSameDayAs: date)
         }
     }
+    private var autoSaveEligible: Bool { draft.isPurchase && amount != nil && draft.date != nil && !alreadySaved && !similar }
 
     var body: some View {
         NavigationStack {
@@ -107,6 +108,7 @@ struct ImportReviewView: View {
                 }
                 guard !draft.processed else { return }
                 await extract()
+                await autoSaveIfEnabled()
             }
         }
     }
@@ -143,5 +145,18 @@ struct ImportReviewView: View {
         catch { self.error = error.localizedDescription; return }
         do { try await ImportStore.shared.remove(draft.id); dismiss() }
         catch { self.error = "Expense saved. Close this draft to retry temporary image cleanup." }
+    }
+
+    private func autoSaveIfEnabled() async {
+        guard UserDefaults.standard.bool(forKey: CapturePreferences.autoSaveKey), autoSaveEligible else { return }
+        saving = true
+        defer { saving = false }
+        do {
+            try ImportExpenseCommit.save(draft, in: context, allowSimilar: false, automatic: true)
+            try await ImportStore.shared.remove(draft.id)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }

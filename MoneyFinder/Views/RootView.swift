@@ -7,7 +7,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        LogSpendingView()
+        NavigationStack { SpendingView() }
             .task {
                 SpendingDateMigration.runIfNeeded(in: modelContext)
 #if DEBUG

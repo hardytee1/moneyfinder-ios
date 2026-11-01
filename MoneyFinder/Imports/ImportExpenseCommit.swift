@@ -5,8 +5,9 @@ import SwiftData
 @MainActor
 enum ImportExpenseCommit {
     @discardableResult
-    static func save(_ draft: ImportDraft, in context: ModelContext, allowSimilar: Bool, now: Date = .now, calendar: Calendar = .autoupdatingCurrent) throws -> Expense {
-        guard !draft.fingerprint.isEmpty,
+    static func save(_ draft: ImportDraft, in context: ModelContext, allowSimilar: Bool, now: Date = .now, calendar: Calendar = .autoupdatingCurrent, automatic: Bool = false) throws -> Expense {
+        guard (!automatic || draft.isPurchase),
+              !draft.fingerprint.isEmpty,
               let profile = ImportValidation.profile(draft.currencyCode),
               let amount = try? CurrencyAmount.parseMinorUnits(draft.amount, profile: profile),
               let date = draft.date, date <= SpendingDate.canonicalDate(from: now, calendar: calendar),

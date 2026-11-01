@@ -170,6 +170,7 @@ enum ScreenshotExtraction {
         }
         if draft.category == "uncategorized" { messages.append("Category is uncertain; you can choose it later.") }
         draft.message = messages.joined(separator: " ")
+        draft.isPurchase = result.isPurchase
         return draft
     }
 

@@ -67,3 +67,8 @@ The 31 October simulator pass also fixed import keyboard dismissal and amounts r
 
 
 The ready-made installer and its readable workflow source are documented in [Shortcuts/README.md](Shortcuts/README.md). The installer was verified by adding the workflow through the native Shortcuts confirmation screen, then returning to MoneyFinder with an unfinished manual expense preserved.
+# Capture-first flow
+
+Insights is the app home. Capture Finder setup installs the existing Capture Spending shortcut, explains the manual Back Tap assignment path, and lets the user opt into automatic saving. iOS does not provide a supported MoneyFinder deep link that assigns Back Tap, so setup keeps the Settings path as the fallback.
+
+Automatic saving is conservative and uses the existing revalidating import commit: only a completed outgoing expense with a valid amount, supported currency, date, and no exact or possible duplicate is saved. Other captures remain as durable screenshot drafts under Review screenshots. Saved captures remain editable; cleanup failures do not trigger a second ledger save. Daily reminders remain optional in Settings and are not the capture confirmation mechanism.

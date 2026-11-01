@@ -10,6 +10,9 @@ struct SpendingView: View {
     @State private var showsSettings = false
     @State private var pendingDeletion: Expense?
     @State private var deletionError: String?
+    @State private var showsAdd = false
+    @State private var showsSetup = false
+    @State private var incomingDraft: ImportDraft?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let calendar = Calendar.autoupdatingCurrent
@@ -41,6 +44,13 @@ struct SpendingView: View {
         let visibleExpenses = summary.records.compactMap { expensesByID[$0.id] }
 
         return List {
+            if !UserDefaults.standard.bool(forKey: CapturePreferences.onboardingKey) {
+                Section {
+                    Button { showsSetup = true } label: { Label("Set up Capture Finder", systemImage: "hand.tap") }
+                } footer: {
+                    Text("Capture completed payments with Back Tap. Automatic saving is opt-in; uncertain captures stay in Needs review.")
+                }
+            }
             Section {
                 InsightCard(
                     selectedPeriod: $selectedPeriod,
@@ -105,16 +115,27 @@ struct SpendingView: View {
                 }
             }
 
+            Section("More actions") {
+                Button { showsAdd = true } label: { Label("Add spending", systemImage: "plus.circle") }
+                NavigationLink { ImportInboxView() } label: { Label("Review screenshots", systemImage: "photo") }
+            }
+
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Insights")
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { Button("Add", systemImage: "plus") { showsAdd = true } }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
                     .accessibilityIdentifier("showSettings")
             }
         }
+        .navigationDestination(isPresented: $showsAdd) { LogSpendingView() }
+        .navigationDestination(isPresented: $showsSetup) { ImportSetupView() }
+        .sheet(item: $incomingDraft) { ImportReviewView(draft: $0) }
+        .task { await openIncomingDraft() }
+        .onReceive(NotificationCenter.default.publisher(for: .init("MoneyFinderScreenshotReceived"))) { _ in Task { await openIncomingDraft() } }
         .sheet(item: $editorPresentation) { presentation in
             ExpenseEditorView(expense: presentation.expense)
         }
@@ -188,6 +209,16 @@ struct SpendingView: View {
             deletionError = "Your entry is still saved. Please try deleting it again."
         }
     }
+
+    private func openIncomingDraft() async {
+        guard incomingDraft == nil, let id = UserDefaults.standard.string(forKey: "pendingScreenshotImport") else { return }
+        do {
+            if let draft = try await ImportStore.shared.drafts().first(where: { $0.id.uuidString == id }) {
+                incomingDraft = draft
+                UserDefaults.standard.removeObject(forKey: "pendingScreenshotImport")
+            }
+        } catch { deletionError = "Couldn’t open the capture. Find it under Review screenshots." }
+    }
 }
 
 private struct SpendingSettingsView: View {
@@ -196,6 +227,14 @@ private struct SpendingSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Capture Finder") {
+                    Toggle("Automatically save eligible captures", isOn: Binding(
+                        get: { UserDefaults.standard.bool(forKey: CapturePreferences.autoSaveKey) },
+                        set: { UserDefaults.standard.set($0, forKey: CapturePreferences.autoSaveKey) }
+                    ))
+                    Text("Completed outgoing expenses with required fields and no duplicate are saved. Every saved item remains editable; uncertain captures stay in Needs review.").font(.caption)
+                    NavigationLink("Set up Back Tap", destination: ImportSetupView())
+                }
                 Section {
                     ReminderControlView()
                 } header: {
