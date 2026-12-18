@@ -32,6 +32,7 @@ final class ReminderManager {
     private(set) var isEnabled: Bool
     private(set) var authorizationState: ReminderAuthorizationState = .unknown
     private(set) var lastErrorMessage: String?
+    private var plannedPaymentSync: Task<Void, Never>?
 
     init(
         center: UNUserNotificationCenter = .current(),
@@ -51,22 +52,24 @@ final class ReminderManager {
         }
     }
 
-    @discardableResult
-    func enable() async -> Bool {
+    /// Asks for permission the first time; afterwards reports the user's earlier choice.
+    func requestAuthorization() async -> Bool {
         lastErrorMessage = nil
         await refreshAuthorizationStatus()
-
         if authorizationState == .unknown {
             do {
                 let granted = try await center.requestAuthorization(options: [.alert, .sound])
                 authorizationState = granted ? .allowed : .denied
             } catch {
                 lastErrorMessage = "Notifications could not be enabled. Please try again."
-                return false
             }
         }
+        return authorizationState == .allowed
+    }
 
-        guard authorizationState == .allowed else {
+    @discardableResult
+    func enable() async -> Bool {
+        guard await requestAuthorization() else {
             isEnabled = false
             defaults.set(false, forKey: enabledKey)
             return false
@@ -100,6 +103,39 @@ final class ReminderManager {
             lastErrorMessage = nil
         } catch {
             lastErrorMessage = "The daily reminder could not be refreshed."
+        }
+    }
+
+    /// Makes the pending planned-payment notifications match these plans. Waits for an earlier
+    /// call to finish, so an old set can't be scheduled after a newer one.
+    func syncPlannedPayments(_ plans: [PlannedPaymentSnapshot]) async {
+        let previous = plannedPaymentSync
+        let sync = Task {
+            await previous?.value
+            await replacePlannedPaymentRequests(PlannedPaymentReminders.reminders(for: plans))
+        }
+        plannedPaymentSync = sync
+        await sync.value
+    }
+
+    private func replacePlannedPaymentRequests(_ reminders: [PlannedReminder]) async {
+        let wanted = Set(reminders.map(\.identifier))
+        let stale = await center.pendingNotificationRequests().map(\.identifier).filter {
+            $0.hasPrefix(PlannedPaymentReminders.identifierPrefix) && !wanted.contains($0)
+        }
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        await refreshAuthorizationStatus()
+        guard authorizationState == .allowed else { return }
+        for reminder in reminders {
+            let content = UNMutableNotificationContent()
+            content.title = reminder.title
+            content.body = reminder.body
+            content.sound = .default
+            let components = Calendar.autoupdatingCurrent.dateComponents(
+                [.year, .month, .day, .hour, .minute], from: reminder.fireAt)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            try? await center.add(
+                UNNotificationRequest(identifier: reminder.identifier, content: content, trigger: trigger))
         }
     }
 

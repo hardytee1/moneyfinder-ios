@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct MoneyFinderApp: App {
@@ -7,6 +8,11 @@ struct MoneyFinderApp: App {
     private let storage = SimulatorTestSupport.makeContainer()
 #endif
     @State private var reminderManager = ReminderManager(defaults: CapturePreferences.defaults)
+
+    init() {
+        // Must be set before launch finishes, or the tap that opened the app is lost.
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -16,7 +22,7 @@ struct MoneyFinderApp: App {
 #if DEBUG
         .modelContainer(storage)
 #else
-        .modelContainer(for: Expense.self)
+        .modelContainer(for: LedgerStore.models)
 #endif
     }
 }

@@ -5,6 +5,7 @@ struct ImportReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query private var expenses: [Expense]
+    @Query private var accounts: [Account]
     @State var draft: ImportDraft
     private enum Field: Hashable { case amount, merchant }
     @FocusState private var focusedField: Field?
@@ -74,6 +75,18 @@ struct ImportReviewView: View {
                         ForEach(ExpenseCategory.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .accessibilityIdentifier("importCategory")
+                    if let profile, accounts.contains(where: { !$0.isArchived && $0.profile == profile }) {
+                        Picker("Account", selection: Binding(
+                            get: { ImportExpenseCommit.account(for: draft, in: accounts)?.id },
+                            set: { draft.accountID = $0; draft.accountChosen = true }
+                        )) {
+                            Text("No account").tag(UUID?.none)
+                            ForEach(AccountLedger.active(accounts).filter { $0.profile == profile }) {
+                                Text($0.name).tag(UUID?.some($0.id))
+                            }
+                        }
+                        .accessibilityIdentifier("importAccount")
+                    }
                     Text("Category is optional. You can change it later.").font(.caption)
                 }.disabled(processing || saving || alreadySaved)
                 if similar && !alreadySaved {
@@ -103,10 +116,8 @@ struct ImportReviewView: View {
                         .disabled(processing || saving || alreadySaved || amount == nil || draft.date == nil || (similar && !duplicateAcknowledged))
                 }
             }
-            .onAppear { CapturePresentation.reviewCount += 1 }
-            .onDisappear { CapturePresentation.reviewCount = max(0, CapturePresentation.reviewCount - 1) }
             .interactiveDismissDisabled()
-            .alert("Added to Insights", isPresented: $showsAdded) {
+            .alert("Added to Transactions", isPresented: $showsAdded) {
                 Button("Undo", role: .destructive) { Task { await undoAutomaticSave() } }
                 Button("Edit") { showsEditor = true }
                 Button("Done", role: .cancel) { dismiss() }
@@ -115,7 +126,7 @@ struct ImportReviewView: View {
                     Text("\(CurrencyAmount.formatted(minorUnits: expense.amountMinorUnits, profile: .init(code: expense.currencyCode, fractionDigits: expense.currencyFractionDigits))) was saved automatically. You can edit or undo this entry.")
                 }
             }
-            .sheet(isPresented: $showsEditor, onDismiss: { dismiss() }) { if let expense = autoSavedExpense { ExpenseEditorView(expense: expense) } }
+            .sheet(isPresented: $showsEditor, onDismiss: { dismiss() }) { if let expense = autoSavedExpense { ExpenseEditorView(request: .init(expense: expense)) } }
             .confirmationDialog("Discard this screenshot and draft?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) {
                     Task {
@@ -134,6 +145,7 @@ struct ImportReviewView: View {
                 await autoSaveIfEnabled()
             }
         }
+        .holdsIncomingCaptures()
     }
 
     @MainActor
@@ -191,7 +203,7 @@ struct ImportReviewView: View {
             do {
                 try await ImportStore.shared.remove(draft.id)
             } catch {
-                self.error = "Added to Insights. The temporary capture is still awaiting cleanup."
+                self.error = "Added to Transactions. The temporary capture is still awaiting cleanup."
             }
             showsAdded = true
         } catch {
@@ -211,7 +223,7 @@ struct ImportReviewView: View {
             showsAdded = false
         } catch {
             context.rollback()
-            self.error = "The saved entry could not be undone. It remains in Insights."
+            self.error = "The saved entry could not be undone. It remains in Transactions."
         }
     }
 }

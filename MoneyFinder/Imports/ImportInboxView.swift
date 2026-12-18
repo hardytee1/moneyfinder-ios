@@ -54,7 +54,7 @@ struct ImportInboxView: View {
                 } catch { self.error = error.localizedDescription }
             }
         }
-        .sheet(item: $selected, onDismiss: { Task { await reload(); NotificationCenter.default.post(name: .init("MoneyFinderReviewDismissed"), object: nil) } }) { draft in
+        .sheet(item: $selected, onDismiss: { Task { await reload() } }) { draft in
             ImportReviewView(draft: draft)
         }
     }

@@ -34,10 +34,25 @@ enum ImportExpenseCommit {
         expense.categoryRawValue = draft.category
         expense.note = draft.merchant
         expense.importFingerprint = fingerprint
+        // A Back Tap capture is taken right after paying, so on the same day its time is the payment's time.
+        if draft.source == .capture, SpendingDate.canonicalDate(from: draft.createdAt, calendar: calendar) == date {
+            expense.minuteOfDay = SpendingDate.minuteOfDay(from: draft.createdAt, calendar: calendar)
+        }
+        expense.accountID = account(for: draft, in: try context.fetch(FetchDescriptor<Account>()))?.id
         context.insert(expense)
         do { try context.save() }
         catch { context.rollback(); throw error }
         return expense
+    }
+
+    /// The account a draft would be saved to. A choice in another currency, or a removed account, doesn't count.
+    static func account(for draft: ImportDraft, in accounts: [Account]) -> Account? {
+        guard let profile = ImportValidation.profile(draft.currencyCode) else { return nil }
+        if draft.accountChosen {
+            guard let id = draft.accountID else { return nil }
+            if let chosen = accounts.first(where: { $0.id == id && !$0.isArchived && $0.profile == profile }) { return chosen }
+        }
+        return AccountLedger.preferred(in: accounts, for: profile)
     }
 
     enum CommitError: LocalizedError {

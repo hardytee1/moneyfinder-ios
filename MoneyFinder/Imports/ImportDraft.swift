@@ -24,8 +24,11 @@ struct ImportDraft: Codable, Identifiable {
     var automaticSaveAttempted = false
     /// The model's normalized amount disagreed with the printed total. Never saved automatically.
     var amountNeedsReview = false
+    /// The user's choice in review. Until they choose, saving uses the first account in the draft's currency.
+    var accountID: UUID?
+    var accountChosen = false
 
-    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source, currencyInferred, extractionSucceeded, automaticSaveAllowed, automaticSaveAttempted, amountNeedsReview }
+    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source, currencyInferred, extractionSucceeded, automaticSaveAllowed, automaticSaveAttempted, amountNeedsReview, accountID, accountChosen }
     init(fingerprint: String, imageData: Data? = nil) {
         self.fingerprint = fingerprint
         self.imageData = imageData
@@ -52,5 +55,7 @@ struct ImportDraft: Codable, Identifiable {
         automaticSaveAttempted = try c.decodeIfPresent(Bool.self, forKey: .automaticSaveAttempted) ?? false
         // Legacy drafts can't be saved automatically anyway (automaticSaveAllowed defaults to false).
         amountNeedsReview = try c.decodeIfPresent(Bool.self, forKey: .amountNeedsReview) ?? false
+        accountID = try c.decodeIfPresent(UUID.self, forKey: .accountID)
+        accountChosen = try c.decodeIfPresent(Bool.self, forKey: .accountChosen) ?? false
     }
 }

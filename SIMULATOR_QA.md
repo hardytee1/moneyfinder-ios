@@ -150,3 +150,14 @@ Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2, with Apple 
 - **Failed:** `testAutomaticCaptureUndoReturnsToPendingReviewWithoutResaving`. The on-device model marked its synthetic receipt as not a purchase, so the capture correctly stayed in review instead of being saved automatically. It failed 4 of 4 repeats, and also 4 of 4 on the code from before the AI services change, whose model prompts are identical.
 
 Not verified: real requests to Claude, OpenAI or Gemini (no API keys were used); iOS 17, 18 and 26 runtimes; a physical iPhone without Apple Intelligence, including the local-network permission prompt.
+
+## Accounts, planning, statistics and backup — 18 December 2026
+
+Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2. Full run: 124 passed (108 unit, 16 UI), 1 skipped, 0 failed. The Release build also succeeded. The chart's tap gesture was added after that run; the unit tests and the planning UI test were repeated with it.
+
+- **Unit (21 new):** balances with payments, income, transfers and transfers between currencies; which account a capture goes to; filters and day grouping; date and time at UTC+14 and UTC−11; budgets; statistics; repeats at month end and from 29 February; reminder times and the 60-notification limit; custom, removed and historical categories; image reduction and deletion with its transaction; backup round trip, restore over changed data, and refusal of damaged, foreign and newer files. The existing legacy-store test now also covers the new fields and models.
+- **UI (4 new, others updated for the tabs):** one Cancel and one Save in the form; discarding changes; balances after a payment and a transfer; filters by account and type; recording a planned payment and its effect on a budget; adding a category while entering a transaction.
+- **By hand, with sample data:** saving a backup to Files and restoring it into an empty ledger; attaching an image from Photos; the 35 pending reminders iOS held for three sample plans (names, amounts, 9 AM the day before); dark mode, and Dashboard, Planning and Transactions at a very large accessibility text size.
+- **Skipped:** `testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`.
+
+Not verified: a reminder actually arriving, or opening Planning when tapped; a physical iPhone; iOS 17, 18 and 26 runtimes; updating a real installed copy with existing data (only the legacy-store test covers migration); backups with many images; a full VoiceOver audit.

@@ -38,6 +38,8 @@ enum CapturePreferences {
     static let setupStepKey = "captureSetupStep"
     static let testStartedAtKey = "captureTestStartedAt"
     static let lastCaptureEventKey = "captureLastEvent"
+    static let pendingImportKey = "pendingScreenshotImport"
+    static let lastBackupKey = "lastBackupAt"
 
     static var defaults: UserDefaults {
 #if DEBUG
@@ -55,12 +57,6 @@ enum CapturePreferences {
 #endif
         return !defaults.bool(forKey: setupSeenKey)
     }
-}
-
-@MainActor
-enum CapturePresentation {
-    static var setupCount = 0
-    static var reviewCount = 0
 }
 
 struct CaptureOnboardingView: View {
@@ -135,20 +131,16 @@ struct CaptureOnboardingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled()
             .onAppear {
-                CapturePresentation.setupCount += 1
                 step = min(max(step, 0), 4)
                 if step == 4, CapturePreferences.defaults.object(forKey: CapturePreferences.testStartedAtKey) == nil {
                     CapturePreferences.defaults.set(Date.now, forKey: CapturePreferences.testStartedAtKey)
                 }
                 refreshTest()
             }
-            .onDisappear {
-                CapturePresentation.setupCount = max(0, CapturePresentation.setupCount - 1)
-                NotificationCenter.default.post(name: .init("MoneyFinderSetupDismissed"), object: nil)
-            }
             .onChange(of: scenePhase) { _, phase in if phase == .active { refreshTest() } }
-            .onReceive(NotificationCenter.default.publisher(for: .init("MoneyFinderScreenshotReceived"))) { _ in refreshTest() }
+            .onReceive(NotificationCenter.default.publisher(for: .captureReceived)) { _ in refreshTest() }
         }
+        .holdsIncomingCaptures()
     }
 
     private var nextTitle: String { step < 4 ? "Next" : (hasTestedCapture ? "Finish" : "Set up later") }

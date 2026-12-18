@@ -1,6 +1,6 @@
 import Foundation
 
-struct CurrencyProfile: Equatable {
+struct CurrencyProfile: Hashable {
     let code: String
     let fractionDigits: Int
 
@@ -12,6 +12,16 @@ struct CurrencyProfile: Equatable {
         formatter.currencyCode = code
         let fractionDigits = min(max(formatter.maximumFractionDigits, 0), 4)
         return CurrencyProfile(code: code, fractionDigits: fractionDigits)
+    }
+
+    /// Captures, accounts and budgets must agree on a currency's scale, or their amounts can't be added up.
+    static func standard(_ code: String) -> CurrencyProfile {
+        if let supported = ImportValidation.profile(code) { return supported }
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .currency
+        formatter.currencyCode = code
+        return CurrencyProfile(code: code, fractionDigits: min(max(formatter.maximumFractionDigits, 0), 4))
     }
 }
 
@@ -31,9 +41,13 @@ enum AppCurrency {
         }
 
         let profile = CurrencyProfile.inferred(from: locale)
+        set(profile, defaults: defaults)
+        return profile
+    }
+
+    static func set(_ profile: CurrencyProfile, defaults: UserDefaults = .standard) {
         defaults.set(profile.code, forKey: codeKey)
         defaults.set(profile.fractionDigits, forKey: fractionDigitsKey)
-        return profile
     }
 }
 
@@ -76,7 +90,8 @@ enum CurrencyAmount {
     static func parseMinorUnits(
         _ text: String,
         profile: CurrencyProfile,
-        locale: Locale = .autoupdatingCurrent
+        locale: Locale = .autoupdatingCurrent,
+        allowsZero: Bool = false
     ) throws -> Int64 {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CurrencyInputError.empty }
@@ -86,7 +101,7 @@ enum CurrencyAmount {
             throw CurrencyInputError.invalid
         }
         let digits = input.integerDigits + input.fractionDigits
-        guard !input.isNegative, digits.contains(where: { $0.wholeNumberValue != 0 }) else {
+        guard !input.isNegative, allowsZero || digits.contains(where: { $0.wholeNumberValue != 0 }) else {
             throw CurrencyInputError.nonPositive
         }
         guard input.fractionDigits.count <= profile.fractionDigits else {

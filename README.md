@@ -1,12 +1,27 @@
 # MoneyFinder for iOS
 
-A private, on-device spending tracker built with SwiftUI. iPhones without Apple Intelligence can optionally use your own AI API key to read captures.
+A private, on-device money tracker built with SwiftUI: accounts, payments, income, transfers, planned payments and budgets. iPhones without Apple Intelligence can optionally use your own AI API key to read captures.
 
 ## Capture-first experience
 
 First launch opens a five-step Capture Finder setup: explain Back Tap, choose automatic saving, install the ready-made shortcut, assign Back Tap, and test a new capture. Skip for now preserves the current step and opens the dashboard. Reopen setup from the dashboard card or Settings. Only a new incoming capture after the test starts can verify the shortcut handoff; MoneyFinder cannot inspect the Back Tap assignment itself.
 
-**Insights is home:** weekly/monthly totals, a prominent Needs review section, and saved entries. Totals remain separate by currency and stored scale, with no conversion. Use **Add → Manual spending** or **Add → Import screenshot** for the supporting entry paths. Manual entry retains validation, save confirmation and Undo; saved expenses can be edited or deleted. New entries default to Uncategorized, and historical categories are preserved.
+## The four tabs
+
+- **Dashboard** is home: what's left in each account, captures that need review, this month's spending and income, payments due in the next 14 days, and recent transactions. Settings is in its top corner.
+- **Planning** holds planned payments (subscriptions, bills, expected income) and budgets.
+- **Transactions** lists everything, one month at a time and grouped by day. Filter by type (payments, income, transfers), by date range or all dates, and by account. Each row shows the category icon, category, date and time, account and notes.
+- **Statistics** shows spending over a week, month or year, spending by category, income, and the change from the previous period.
+
+Use **Add → New transaction** or **Add → Import screenshot** on Dashboard or Transactions. Totals remain separate by currency and stored scale, with no conversion. New entries default to Uncategorized, and historical categories are preserved.
+
+**Accounts.** Each account has its own currency. You enter what's in it now; payments, income and transfers move the balance from there. New transactions and captures go to the first account in their currency, and you can choose another in the form or in review. Put accounts in order under Settings → Accounts. Transactions recorded without an account, including everything saved before accounts existed, don't affect a balance. Accounts with transactions are archived, never deleted, so history stays complete.
+
+**Transactions.** The form has one Cancel and one Save. It takes a type, amount, account, category, date and time, notes, and one image from Photos. Images are stored as JPEG copies of at most 1600 pixels, without the original's metadata. A transfer between two currencies asks for the amount that arrived. You can add your own categories with a name, icon and color, from the form or in Settings → Categories.
+
+**Planned payments** never enter the ledger by themselves. Tap the check mark to record one as paid today or on its due date, or to skip it; it then moves to its next due date. A reminder is optional for each one and arrives at 9 AM on the day you choose.
+
+**Budgets** limit spending per week, month or year, for selected categories or for everything. Income and transfers don't count.
 
 ## User flowcharts
 
@@ -18,12 +33,12 @@ These diagrams describe the implemented capture-first experience. System-control
 flowchart TD
     A([Open MoneyFinder]) --> B{First launch?}
     B -->|Yes| C[Guided capture setup]
-    B -->|No| D[Insights dashboard]
+    B -->|No| D[Dashboard]
     C -->|Finish or skip| D
     D --> E{User action}
-    E -->|View spending| F[Week or Month totals and entries]
-    E -->|Manual spending| G[Add amount, date and optional category]
-    G --> H[Explicit Save with Undo]
+    E -->|View spending| F[Transactions by month, or Statistics]
+    E -->|New transaction| G[Choose type; add amount, account, category, date, time, notes and image]
+    G --> H[Save or Cancel]
     H --> D
     E -->|Import screenshot| I[iOS photo picker]
     I --> J[Review-only image draft]
@@ -38,7 +53,7 @@ flowchart TD
     P -->|Yes| R
     P -->|No| Q[Persist attempt and revalidate at commit]
     Q -->|Commit fails| R
-    Q -->|Commit succeeds| S[Add expense to totals and clean up image]
+    Q -->|Commit succeeds| S[Add expense to its account and totals; clean up image]
     S --> T[Added confirmation with saved amount]
     T -->|Done| D
     T -->|Edit| U[Edit saved expense]
@@ -164,47 +179,93 @@ flowchart TD
 
 Photos originals are untouched. Latest edits since the last persistence may be lost on abrupt termination. If an automatic attempt is interrupted, it returns conservatively to review; an expense already committed remains protected against repeat saving. Undo removes the specific automatically saved expense, and its restored draft is not automatically saved again.
 
-### Supporting flows: Insights, manual entry, editing and settings
+### Supporting flows: entering and finding transactions
 
 ```mermaid
 flowchart TD
-    A[Insights dashboard] --> B{Choose action}
-    B -->|Week or Month| C[Reset selection to current period]
-    C --> D[Show currency-separated totals and entries]
-    D -->|Previous| E[Move backward one period]
+    A[Dashboard or Transactions] --> B{Choose action}
+    B -->|Add → New transaction| C[Choose Payment, Income or Transfer]
+    C --> D[Amount, account, category, past-or-today date, time, notes, image]
+    D -->|New Category| E[Name, icon and color; then selected in the form]
     E --> D
-    D -->|Next, until current period| F[Move toward current period]
-    F --> D
-    D -->|No entries| G[Show No Spending state]
-    B -->|Add manual spending| H[Amount, past-or-today date, optional category]
-    H --> I{Positive valid amount?}
-    I -->|No| J[Disable Save and show validation]
-    J --> H
-    I -->|Yes| K[Save with confirmation and Undo]
-    K -->|Save failure| H
-    K -->|Done| A
-    K -->|Undo| L[Remove last manual save; preserve newer form edits]
-    L --> H
-    D -->|Tap or swipe Edit| M[Edit amount, date, note or category]
-    M -->|Save succeeds| A
-    M -->|Save fails| N[Keep edits and show error]
-    N --> M
-    M -->|Cancel with changes| O{Discard changes?}
-    O -->|Keep editing| M
-    O -->|Discard| A
-    D -->|Delete| P{Confirm permanent deletion?}
-    M -->|Delete| P
-    P -->|Cancel| A
-    P -->|Confirm| Q[Delete and refresh totals; rollback on failure]
-    Q --> A
-    B -->|Settings| R[Auto-save preference, setup, AI services and optional automation guidance]
-    R -->|AI Services| X[Add, check, reorder, turn off or delete your own API keys]
-    R -->|Daily reminder on| S{iOS notification permission allowed?}
-    S -->|No| T[Permission prompt or app Settings guidance]
-    S -->|Yes| U[Schedule optional daily 8 PM reminder]
-    U -->|Off| V[Cancel scheduled reminder]
-    R -->|Notification or Wallet guidance| W[Open official setup information; no transaction ingestion]
+    D --> F{Valid amount, and two different accounts for a transfer?}
+    F -->|No| G[Disable Save and show validation]
+    G --> D
+    F -->|Yes| H[Save]
+    H -->|Failure| I[Keep edits and show error]
+    I --> D
+    H -->|Success| A
+    D -->|Cancel with changes| J{Discard changes?}
+    J -->|Keep editing| D
+    J -->|Discard| A
+    D -->|Cancel without changes| A
+    A -->|Tap an entry| K[Edit the same fields; currency stays fixed]
+    K --> F
+    K -->|Delete| L{Confirm permanent deletion?}
+    A -->|Swipe Delete| L
+    L -->|Cancel| A
+    L -->|Confirm| M[Delete entry and its image; rollback on failure]
+    M --> A
+    B -->|Transactions tab| N[Current month, grouped by day]
+    N -->|Previous or Next| N
+    N -->|Type, dates or account| O[Filtered list and totals]
+    O -->|Reset Filters| N
+    B -->|Tap an account| O
 ```
+
+### Supporting flows: planning and reminders
+
+```mermaid
+flowchart TD
+    A[Planning] --> B{Choose action}
+    B -->|Add planned payment| C[Name, amount, due date, repeat, reminder, category, account]
+    C -->|Reminder chosen| D{iOS notification permission allowed?}
+    D -->|Not asked yet| E[iOS permission prompt]
+    E --> F[Save plan]
+    D -->|Yes| F
+    D -->|No| G[Save plan; form explains notifications are off]
+    F --> H[Schedule upcoming reminders at 9 AM]
+    H -->|Reminder tapped| A
+    B -->|Check mark on a plan| I{Paid, received or skipped?}
+    I -->|Paid today or on due date| J[Add transaction]
+    J --> K[Move plan to next due date, or remove a one-time plan]
+    I -->|Skip| K
+    K --> H
+    I -->|Cancel| A
+    B -->|Add or edit budget| L[Name, limit, period, categories]
+    L --> M[Show spent, left or over for the current period]
+```
+
+### Supporting flows: settings, backup and restore
+
+```mermaid
+flowchart TD
+    A[Dashboard → Settings] --> B{Choose}
+    B -->|Accounts| C[Add, edit, reorder, archive or restore]
+    B -->|Categories| D[Add, edit or remove your own]
+    B -->|Backup & Restore| E{Back up or restore?}
+    E -->|Back up| F[Create one JSON file]
+    F --> G[iOS: choose where to save it]
+    E -->|Restore| H[iOS: choose a backup file]
+    H --> I{Readable, undamaged and from this version or older?}
+    I -->|No| J[Explain why; change nothing]
+    I -->|Yes| K{Confirm replacing everything?}
+    K -->|Cancel| E
+    K -->|Replace| L[Replace all data in one save; roll back on failure]
+    L --> M[Reschedule planned-payment reminders]
+    B -->|Capture Finder| N[Auto-save preference and setup]
+    B -->|AI Services| O[Add, check, reorder, turn off or delete your own API keys]
+    B -->|Daily reminder on| P{iOS notification permission allowed?}
+    P -->|No| Q[Permission prompt or app Settings guidance]
+    P -->|Yes| R[Schedule optional daily 8 PM reminder]
+    B -->|Notification or Wallet guidance| S[Open official setup information; no transaction ingestion]
+```
+
+## Backup and restore
+
+**Settings → Backup & Restore** saves transactions with their images, accounts, planned payments, budgets, your categories and the app currency to one JSON file, wherever you choose in Files. The file isn't encrypted, so anyone who can open it can read it. Screenshots still waiting for review and AI service keys aren't included.
+
+Restoring replaces everything in the app. MoneyFinder reads and checks the whole file first and shows what it contains before asking you to confirm. A damaged file, another app's file or a backup from a newer version is refused without changing anything.
 
 ## Back Tap setup
 
@@ -218,7 +279,7 @@ Show a completed payment or receipt and trigger the shortcut. MoneyFinder stores
 
 Automatic saving is opt-in and can be changed in Settings. The preference is recorded when a new Shortcut capture arrives. Enabling it later does not upgrade old, manual, or previously opted-out drafts; receiving the same pending image again does not promote it either.
 
-A successful extraction identifying a completed outgoing expense, with a valid amount/currency/date/category and no exact or possible duplicate, may be saved automatically. Uncategorized is valid. The app shows **Added to Insights** with the amount and **Undo**, **Edit**, and **Done** actions. Undo removes that exact expense and restores a review-only draft. Edit opens the saved expense and returns to the dashboard afterward.
+A successful extraction identifying a completed outgoing expense, with a valid amount/currency/date/category and no exact or possible duplicate, may be saved automatically. Uncategorized is valid. The app shows **Added to Transactions** with the amount and **Undo**, **Edit**, and **Done** actions. Undo removes that exact expense and restores a review-only draft. Edit opens the saved expense and returns to the dashboard afterward.
 
 Unpaid/unclear transactions, inferred currencies, amounts that disagree with the printed total, missing fields, unavailable/failed extraction, and possible duplicates stay in Needs review without affecting totals. Category suggestions can be changed later. Exact screenshot fingerprints prevent repeat saves; the same date/amount/currency requires an explicit manual duplicate override. Automatic commits never override similar duplicates.
 
@@ -255,9 +316,9 @@ When Apple Intelligence isn't available (unsupported iPhone, iOS 17 or 18, turne
 
 Captured expenses receive in-app Added feedback; pending items appear in Needs review. Settings includes optional setup guidance and official Apple links for iOS 27 notification automations and Wallet transaction triggers. **Automatic bank-notification intake and transaction detection are not implemented.** Do not pass notification text to the image-import action. Notifications may describe income, failed payments, refunds or duplicates.
 
-The daily 8 PM reminder remains optional and off by default. It is not a transaction-detection mechanism. Notification permissions remain controlled by iOS.
+The daily 8 PM reminder remains optional and off by default. Planned-payment reminders are scheduled on the device from the plans you enter; they show the name and amount in the notification. Neither detects transactions. iOS keeps at most 64 pending notifications per app, so MoneyFinder schedules the soonest 60 planned reminders and refreshes them whenever you open it. Notification permissions remain controlled by iOS.
 
-All expense data stays on device using SwiftData and private draft storage. There is no account, backend, analytics or cloud sync. The only screenshots that leave the phone are those sent to an AI service you added, and only while Apple Intelligence is unavailable.
+All expense data stays on device using SwiftData and private draft storage. There is no sign-in, backend, analytics or cloud sync. A backup file leaves the app only when you save one. The only screenshots that leave the phone are those sent to an AI service you added, and only while Apple Intelligence is unavailable.
 
 ## Build and verify
 

@@ -3,6 +3,7 @@ import Foundation
 enum InsightPeriod: String, CaseIterable, Identifiable {
     case week
     case month
+    case year
 
     var id: Self { self }
 
@@ -10,6 +11,7 @@ enum InsightPeriod: String, CaseIterable, Identifiable {
         switch self {
         case .week: "Week"
         case .month: "Month"
+        case .year: "Year"
         }
     }
 
@@ -17,6 +19,7 @@ enum InsightPeriod: String, CaseIterable, Identifiable {
         switch self {
         case .week: .weekOfYear
         case .month: .month
+        case .year: .year
         }
     }
 }
@@ -71,7 +74,11 @@ enum PeriodSpendingCalculator {
         }
 
         let start = calendar.startOfDay(for: date)
-        let fallbackDays = period == .week ? 7 : 31
+        let fallbackDays = switch period {
+        case .week: 7
+        case .month: 31
+        case .year: 366
+        }
         let end = calendar.date(byAdding: .day, value: fallbackDays, to: start)
             ?? start.addingTimeInterval(TimeInterval(fallbackDays * 86_400))
         return DateInterval(start: start, end: end)

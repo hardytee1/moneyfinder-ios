@@ -21,7 +21,7 @@ enum SimulatorTestSupport {
         return ModelConfiguration(url: directory.appending(path: "expenses.store"))
     }
     static func makeContainer() -> ModelContainer {
-        do { return try ModelContainer(for: Expense.self, configurations: configuration) }
+        do { return try LedgerStore.makeContainer(configuration) }
         catch { fatalError("Cannot open expense storage: \(error)") }
     }
     @MainActor

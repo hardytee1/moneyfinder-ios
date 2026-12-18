@@ -21,6 +21,8 @@ final class ScreenshotImportTests: XCTestCase {
         XCTAssertFalse(drafts[0].extractionSucceeded)
         XCTAssertFalse(drafts[0].automaticSaveAllowed)
         XCTAssertFalse(drafts[0].automaticSaveAttempted)
+        XCTAssertNil(drafts[0].accountID)
+        XCTAssertFalse(drafts[0].accountChosen)
     }
 
     @MainActor
@@ -39,7 +41,7 @@ final class ScreenshotImportTests: XCTestCase {
 
     @MainActor
     func testAutomaticCommitRequiresSuccessfulCaptureAndRejectsDuplicates() throws {
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         var draft = ImportDraft(fingerprint: "automatic-fixture")
         draft.source = .capture; draft.currencyInferred = false; draft.automaticSaveAllowed = true; draft.extractionSucceeded = true; draft.isPurchase = true
         let now = Date.now
@@ -57,7 +59,7 @@ final class ScreenshotImportTests: XCTestCase {
     }
     @MainActor
     func testAutomaticCommitDoesNotWriteOptedOutFailedOrUnpaidDrafts() throws {
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         var base = ImportDraft(fingerprint: "eligibility")
         base.source = .capture; base.currencyInferred = false; base.automaticSaveAllowed = true; base.extractionSucceeded = true; base.isPurchase = true
         base.amount = "5000"; base.currencyCode = "IDR"; base.date = SpendingDate.canonicalDate(from: .now)
@@ -183,7 +185,7 @@ final class ScreenshotImportTests: XCTestCase {
 
     @MainActor
     func testCategoryAndImportFingerprintPersistWithoutChangingAmount() throws {
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         let expense = Expense(amountMinorUnits: 125000, currencyCode: "IDR", currencyFractionDigits: 0)
         XCTAssertEqual(expense.categoryRawValue, "uncategorized")
@@ -213,18 +215,23 @@ final class ScreenshotImportTests: XCTestCase {
             container.mainContext.insert(expense)
             try container.mainContext.save()
         }
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(url: url))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(url: url))
         let restored = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<Expense>()).first)
         XCTAssertEqual(restored.id, id)
         XCTAssertEqual(restored.categoryRawValue, "food")
         XCTAssertEqual(restored.amountMinorUnits, 4500)
         XCTAssertEqual(restored.note, "Legacy note")
         XCTAssertEqual(restored.importFingerprint, "")
+        XCTAssertEqual(restored.kind, .payment)
+        XCTAssertNil(restored.minuteOfDay)
+        XCTAssertNil(restored.accountID)
+        XCTAssertNil(restored.attachment)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<Account>()), 0)
     }
 
     @MainActor
     func testDraftDoesNotEnterLedgerUntilCommittedAndCannotBeCommittedTwice() throws {
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         var draft = ImportDraft(fingerprint: "commit-fixture")
         draft.amount = "125000"
         draft.currencyCode = "IDR"
@@ -242,7 +249,7 @@ final class ScreenshotImportTests: XCTestCase {
 
     @MainActor
     func testMissingDateCannotEnterLedger() throws {
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         var draft = ImportDraft(fingerprint: "missing-date")
         draft.amount = "125000"
         draft.currencyCode = "IDR"
@@ -251,7 +258,7 @@ final class ScreenshotImportTests: XCTestCase {
     }
 
     @MainActor
-    func testInsightsNeverCombineRupiahWithDollarMinorUnits() {
+    func testTotalsNeverCombineRupiahWithDollarMinorUnits() {
         let idr = Expense(amountMinorUnits: 125000, currencyCode: "IDR", currencyFractionDigits: 0)
         let usd = Expense(amountMinorUnits: 1000, currencyCode: "USD", currencyFractionDigits: 2)
         let totals = CurrencySpendingTotals.summarize([idr, usd])
@@ -276,7 +283,7 @@ final class ScreenshotImportTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-01-01T23:00:00Z"))
-        let container = try ModelContainer(for: Expense.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
         var draft = ImportDraft(fingerprint: "timezone-fixture")
         draft.amount = "125000"
         draft.currencyCode = "IDR"

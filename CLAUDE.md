@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MoneyFinder is a private, on-device iOS spending tracker built with SwiftUI and SwiftData. There's no backend, account, analytics or cloud sync, and no third-party dependencies. The one network path is optional: without Apple Intelligence, captures can be read by AI services the user adds with their own API keys. The main input is a screenshot capture: Back Tap runs the "Capture Spending" Shortcut, which hands the screenshot to an App Intent. Vision OCR and Apple's on-device Foundation Model then pull out the amount, currency, date, merchant and category.
+MoneyFinder is a private, on-device iOS money tracker (accounts, transactions, planned payments, budgets) built with SwiftUI and SwiftData. There's no backend, account, analytics or cloud sync, and no third-party dependencies. The one network path is optional: without Apple Intelligence, captures can be read by AI services the user adds with their own API keys. The main input is a screenshot capture: Back Tap runs the "Capture Spending" Shortcut, which hands the screenshot to an App Intent. Vision OCR and Apple's on-device Foundation Model then pull out the amount, currency, date, merchant and category.
 
 - Deployment target is iOS 17 (manual entry and Photos import). The App Intent needs iOS 18. On-device AI extraction needs iOS 26 (OCR text only) or iOS 27 (image plus OCR). Code that touches these APIs must stay behind `#available`. The AI services fallback must keep working on iOS 17, so it can't use `@Generable` or other FoundationModels types.
 - Language mode is Swift 5. Tests use XCTest only (no Swift Testing).
@@ -46,12 +46,27 @@ The bundle ID `com.example.MoneyFinder` and `ImportScreenshotIntent` are hard-co
 ## Architecture
 
 ### Two stores, one boundary
-- **Ledger**: the SwiftData `Expense` model (`Models/Expense.swift`). Only ledger entries count toward totals.
+- **Ledger**: the SwiftData models listed in `LedgerStore.models`. A model missing from that list can't be fetched, so add new ones there, and build containers with `LedgerStore.makeContainer` (tests too). Only `Expense` entries count toward totals. `Expense` holds payments, income and transfers (`kind`); the name is historical and existing stores depend on it. New stored properties need a default or must be optional, or existing stores won't open.
 - **Drafts**: the `ImportStore` actor (`Imports/ImportStore.swift`) stores pending screenshots as files at `Application Support/ScreenshotImports/<uuid>/{image,draft.json}`, not in SwiftData. Intake writes to a `.pending-<uuid>` staging folder, then renames it in one step. The image never changes after that, and edits rewrite only `draft.json`. `remove` deletes the image first, and running it again is safe.
 - `ImportExpenseCommit.save` is the **only** way a draft becomes an expense. It revalidates every field and checks for an exact duplicate (`importFingerprint`, the image's SHA-256) and a similar one (same amount, currency and date). A similar duplicate can be overridden only by an explicit manual save, never by an automatic one.
 
+### Accounts, planning and statistics
+- Balances are never stored. `AccountLedger.balances` computes them from the opening balance and transactions. Editing a balance changes the opening balance.
+- An entry's currency must equal its account's (`CurrencyProfile`, code and scale). The editor, `ImportExpenseCommit.account(for:)` and backup validation enforce this. A transfer between currencies stores the received amount in `destinationAmountMinorUnits`.
+- `AccountLedger.preferred` (first active account in that currency, by `sortOrder`) is the default for new entries and captures. A draft uses it until the user chooses (`accountChosen`).
+- Spending means `kind == .payment`. Filter by kind wherever entries are added up; transfers are neither spending nor income.
+- A `PlannedPayment` reaches the ledger only through `PlannedPaymentLedger.record`. `startsAt` anchors repeats, so month-end dates don't drift; change it only when the user changes the date or frequency.
+- `RootView` reschedules planned-payment notifications whenever a `PlannedPaymentSnapshot` changes. Views don't schedule them. Add any field that affects a notification to the snapshot.
+- Category values are strings: `ExpenseCategory` (also the list of answers the capture models may give), `IncomeCategory` (`income.*`) and `CustomCategory` (`custom.<uuid>`). Show them through `ledgerDirectory.categories`. Removed custom categories are archived, so old entries keep their name.
+- `LedgerBackup` is the backup format. When you add a stored property or model, add it there too (optional, so older files still decode), with a round-trip test. Raise `currentVersion` only if older app versions must refuse the file.
+
+### Screens
+- `RootView` owns the tabs, shared sheets (transaction form, capture review, onboarding, photo picker) and `CaptureInbox`. Other views open those through `AppRouter`. Its `.environment` modifiers must stay after its `.sheet` modifiers, or sheets don't receive them.
+- Every sheet's content needs `.holdsIncomingCaptures()`, so an arriving capture waits instead of failing to open on top of it.
+- `CurrencyAmountField` has no keyboard toolbar on purpose. Forms have one Cancel and one Save, in the navigation bar.
+
 ### Capture pipeline
-1. `ImportScreenshotIntent` calls `ImportStore.receive(source: .capture, automaticSaveAllowed:)`. Whether auto-save is allowed is decided **at intake** from the current preference. The intent then writes `captureLastEvent` and `pendingScreenshotImport` to `CapturePreferences.defaults` and posts `MoneyFinderScreenshotReceived`. `SpendingView` responds by opening the review screen. Photos imports go through the same `receive` call with `source: .manual`.
+1. `ImportScreenshotIntent` calls `ImportStore.receive(source: .capture, automaticSaveAllowed:)`. Whether auto-save is allowed is decided **at intake** from the current preference. The intent then writes `captureLastEvent` and `pendingScreenshotImport` to `CapturePreferences.defaults` and posts `.captureReceived`. `RootView` responds by opening the review screen through `CaptureInbox`. Photos imports go through the same `receive` call with `source: .manual`.
 2. `ScreenshotExtraction.extract` runs OCR (`ScreenshotOCR`), then the `@Generable ScreenshotFields` model request. On iOS 27 it sends the image plus OCR, and an eligible image failure gets exactly one text-only retry (`imageOrText`). On iOS 26 it sends OCR text only. Rate limits, cancellation and service failures never cause another request, and if the text model refuses, extraction stops. Model output is untrusted, so amounts and currencies are revalidated with `ImportValidation` and `CurrencyAmount`.
    - Without Apple Intelligence, `extract` calls `AIRouter.readScreenshot` instead (see "AI services fallback").
 3. `ImportReviewView.autoSaveIfEnabled` sets `automaticSaveAttempted` and saves the draft **before** writing to the ledger. If the app is interrupted, the capture goes back to manual review. Undo deletes that exact expense and restores the draft as review-only.
@@ -68,7 +83,7 @@ Ported from the sibling Coffee Development Kit project (`AIRouter`, `AIKeyStore`
 
 ### Money and dates
 - Amounts are stored as `Int64` minor units, and each expense keeps its own `currencyCode` and `currencyFractionDigits`. Totals are grouped by code and scale and never converted (`CurrencySpendingTotals`). Parsing and validation live in `Models/CurrencyAmount.swift`. Imports support exactly the currencies in `ImportValidation.codes`; IDR and JPY have 0 decimal places.
-- `occurredAt` is a canonical calendar day: noon in a UTC-based calendar (`SpendingDate.canonicalDate`, `periodCalendar`). Date comparisons and week/month bucketing go through `SpendingDate` and `PeriodSpendingCalculator`, not raw `Date` math. `SpendingDateMigration` canonicalizes older records once at launch.
+- `occurredAt` is a canonical calendar day: noon in a UTC-based calendar (`SpendingDate.canonicalDate`, `periodCalendar`). The time of day is separate: `minuteOfDay`, in local wall-clock minutes, nil when unknown. Never invent one. Date comparisons and week/month bucketing go through `SpendingDate` and `PeriodSpendingCalculator`, not raw `Date` math. `SpendingDateMigration` canonicalizes older records once at launch.
 - `Expense.categoryRawValue` keeps historical values (for example the old default `food`). New entries default to `uncategorized`. Don't relabel existing records.
 
 ### Preferences and onboarding
@@ -77,7 +92,7 @@ Ported from the sibling Coffee Development Kit project (`AIRouter`, `AIKeyStore`
 
 ### DEBUG-only test hooks (compiled out of Release)
 - With `-uiTesting` plus a `MONEYFINDER_UI_SESSION` UUID, `SimulatorTestSupport` gives the session its own SwiftData store, import directory and `UserDefaults` suite.
-- `MONEYFINDER_UI_IMAGE` (a base64 image) runs the real `ImportScreenshotIntent` at launch. `-testOnboarding` shows the setup wizard, which UI-test sessions otherwise skip. `-seedSampleData` fills an empty store with sample expenses.
+- `MONEYFINDER_UI_IMAGE` (a base64 image) runs the real `ImportScreenshotIntent` at launch. `-testOnboarding` shows the setup wizard, which UI-test sessions otherwise skip. `-seedSampleData` fills an empty store with sample accounts, transactions, plans and budgets.
 - `-SimulateNoAppleIntelligence YES` makes `AppleIntelligence.status` report an unsupported iPhone, to exercise the AI services path.
 - Launch-argument defaults such as `-captureAutoSaveEnabled YES` and `-captureSetupStep 2` preset preferences.
 - New test hooks must stay inside `#if DEBUG`.

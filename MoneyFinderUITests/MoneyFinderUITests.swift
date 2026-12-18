@@ -24,7 +24,7 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 15), app.debugDescription)
         verifyOCR()
         app.buttons["closeImport"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
         app.buttons["dashboardCaptureSetup"].tap()
         XCTAssertTrue(app.staticTexts["Choose how captures are saved"].waitForExistence(timeout: 5))
         app.buttons["captureSetupNext"].tap()
@@ -42,7 +42,7 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["captureTestReceived"].waitForExistence(timeout: 5), app.debugDescription)
         capture("New capture verified in setup")
         app.buttons["captureSetupNext"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["dashboardCaptureSetup"].exists)
         XCTAssertTrue(app.buttons["addMenu"].isHittable)
         capture("Verified capture onboarding")
@@ -51,46 +51,47 @@ final class MoneyFinderUITests: XCTestCase {
     func testAutomaticCaptureUndoReturnsToPendingReviewWithoutResaving() {
         app.launchArguments += ["-captureAutoSaveEnabled", "YES"]
         openReceipt(reference: "automatic-undo", automatic: true)
-        app.alerts["Added to Insights"].buttons["Undo"].tap()
+        app.alerts["Added to Transactions"].buttons["Undo"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Automatic save undone")).firstMatch.waitForExistence(timeout: 10))
         app.buttons["closeImport"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "MONEYFINDER_UI_IMAGE")
         app.launch()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "0 entries")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        openTab("Transactions")
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5), app.debugDescription)
+        openTab("Dashboard")
         let pending = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pendingCapture.")).firstMatch
         XCTAssertTrue(pending.waitForExistence(timeout: 5))
         pending.tap()
         XCTAssertTrue(app.buttons["saveImport"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.alerts["Added to Insights"].exists)
+        XCTAssertFalse(app.alerts["Added to Transactions"].exists)
         app.buttons["closeImport"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
         capture("Automatic capture undone")
     }
 
     func testAutomaticCaptureEditReturnsToDashboard() {
         app.launchArguments += ["-captureAutoSaveEnabled", "YES"]
         openReceipt(reference: "automatic-edit", automatic: true)
-        app.alerts["Added to Insights"].buttons["Edit"].tap()
-        XCTAssertTrue(app.navigationBars["Edit Spending"].waitForExistence(timeout: 5))
+        app.alerts["Added to Transactions"].buttons["Edit"].tap()
+        XCTAssertTrue(app.navigationBars["Edit Transaction"].waitForExistence(timeout: 5))
         enter("expenseNote", "Edited automatic capture")
         app.buttons["saveExpense"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 10), app.debugDescription)
-        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "expenseRow.")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 5))
-        entry.tap()
-        XCTAssertEqual(app.textFields["expenseNote"].value as? String, "Edited automatic capture")
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pendingCapture.")).firstMatch.exists)
+        openTab("Transactions")
+        row(containing: "Edited automatic capture").tap()
+        XCTAssertEqual(field("expenseNote").value as? String, "Edited automatic capture")
+        app.buttons["cancelExpense"].tap()
+        XCTAssertTrue(app.navigationBars["Transactions"].waitForExistence(timeout: 5))
         capture("Automatic capture edited")
     }
 
     func testDotGroupedRupiahIsNeverSavedAsSmallerAmount() {
         app.launchArguments += ["-captureAutoSaveEnabled", "YES"]
         launchReceipt(reference: "dot-grouped", total: "IDR 125.000")
-        let added = app.alerts["Added to Insights"]
+        let added = app.alerts["Added to Transactions"]
         let amount = app.textFields["importAmount"]
         func amountFilled() -> Bool {
             guard amount.exists, let value = amount.value as? String else { return false }
@@ -120,7 +121,7 @@ final class MoneyFinderUITests: XCTestCase {
         addCustomService(server)
         capture("AI service added")
         launchReceipt(reference: "cloud", total: "IDR 125.000")
-        let added = app.alerts["Added to Insights"]
+        let added = app.alerts["Added to Transactions"]
         XCTAssertTrue(added.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(added.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "125,000")).firstMatch.exists, app.debugDescription)
         capture("Capture read by AI service")
@@ -141,13 +142,14 @@ final class MoneyFinderUITests: XCTestCase {
         let stopped = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Stopped reading")).firstMatch
         XCTAssertTrue(stopped.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["closeImport"].isEnabled)
-        XCTAssertFalse(app.alerts["Added to Insights"].exists)
+        XCTAssertFalse(app.alerts["Added to Transactions"].exists)
     }
 
     private func addCustomService(_ server: SyntheticAIServer) {
         app.buttons["showSettings"].tap()
         let link = app.buttons["aiServices"]
-        XCTAssertTrue(link.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), app.debugDescription)
+        reveal(link)
         link.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Text recognition only")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         app.buttons["addAIService"].tap()
@@ -174,56 +176,152 @@ final class MoneyFinderUITests: XCTestCase {
         app.buttons["addManualSpending"].tap()
     }
 
-    func testManualSaveUndoEditPersistenceAndDelete() {
+    func testManualEntryEditPersistenceAndDelete() {
         app.launch()
-        app.buttons["addMenu"].tap()
-        app.buttons["Manual spending"].tap()
+        openManualEntry()
+        XCTAssertTrue(app.navigationBars["New Transaction"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["saveExpense"].isEnabled)
-        choose("expenseCategory", "Groceries")
         enter("amountField", "1234")
-        app.buttons["keyboardSaveExpense"].tap()
-        XCTAssertTrue(app.buttons["undoSave"].waitForExistence(timeout: 5))
-        app.buttons["undoSave"].tap()
-        XCTAssertTrue(app.buttons["expenseCategory"].label.contains("Groceries"), app.debugDescription)
-        XCTAssertEqual(app.textFields["amountField"].value as? String, "1,234")
+        XCTAssertEqual(field("amountField").value as? String, "1,234")
+        // The form used to repeat these in the keyboard toolbar.
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Save")).count, 1)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).count, 1)
+        XCTAssertFalse(app.buttons["Done"].exists)
+        choose("expenseCategory", "Groceries")
+        enter("expenseNote", "Weekly shop")
+        reveal(app.buttons["addAttachment"])
+        capture("New transaction form")
         app.buttons["saveExpense"].tap()
-        app.buttons["manualDone"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Groceries")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
+        openTab("Transactions")
+        let saved = row(containing: "Groceries")
+        XCTAssertTrue(saved.label.contains("Weekly shop"), saved.label)
+        saved.tap()
         choose("expenseCategory", "Health")
         enter("expenseNote", "Pharmacy")
         app.buttons["saveExpense"].tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Health")).firstMatch.waitForExistence(timeout: 5))
+        _ = row(containing: "Health")
         capture("Manual entry edited")
-        XCTAssertFalse(app.buttons["Next week"].isEnabled)
-        app.buttons["Previous week"].tap()
-        XCTAssertTrue(app.staticTexts["No Spending"].waitForExistence(timeout: 5))
-        app.buttons["Next week"].tap()
-        app.buttons["Month"].tap()
         XCTAssertFalse(app.buttons["Next month"].isEnabled)
         app.buttons["Previous month"].tap()
-        XCTAssertTrue(app.staticTexts["No Spending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5))
         app.buttons["Next month"].tap()
         app.terminate()
         app.launch()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Health")).firstMatch.tap()
-        XCTAssertEqual(app.textFields["expenseNote"].value as? String, "Pharmacy")
+        openTab("Transactions")
+        row(containing: "Health").tap()
+        XCTAssertEqual(field("expenseNote").value as? String, "Pharmacy")
+        reveal(app.buttons["deleteExpense"])
         app.buttons["deleteExpense"].tap()
-        app.sheets.buttons["Delete Spending"].tap()
-        XCTAssertTrue(app.staticTexts["No Spending"].waitForExistence(timeout: 5))
+        confirm("Delete Transaction")
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5))
+    }
+
+    func testCancelAsksBeforeDiscardingAnUnsavedEntry() {
+        app.launch()
+        openManualEntry()
+        app.buttons["cancelExpense"].tap()
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5), "An untouched form closes at once")
+        openManualEntry()
+        enter("amountField", "5")
+        app.buttons["cancelExpense"].tap()
+        confirm("Discard Changes")
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
+        openTab("Transactions")
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5))
+    }
+
+    func testAccountBalancesFollowTransactionsAndTransfers() {
+        app.launch()
+        addAccount("Bank", balance: "100")
+        addAccount("Wallet", balance: "")
+        openManualEntry()
+        enter("amountField", "15")
+        app.buttons["saveExpense"].tap()
+        openManualEntry()
+        enter("amountField", "30")
+        app.buttons["Transfer"].tap()
+        XCTAssertTrue(app.buttons["saveExpense"].isEnabled, "Both accounts are chosen already. \(app.debugDescription)")
+        app.buttons["saveExpense"].tap()
+        assertLabel(of: app.buttons["accountRow.Bank"], contains: "55.00")
+        assertLabel(of: app.buttons["accountRow.Wallet"], contains: "30.00")
+        capture("Accounts after a transfer")
+
+        app.buttons["accountRow.Wallet"].tap()
+        XCTAssertTrue(app.buttons["clearAccountFilter"].waitForExistence(timeout: 5))
+        _ = row(containing: "Bank → Wallet")
+        XCTAssertEqual(rows.count, 1)
+        app.buttons["clearAccountFilter"].tap()
+        XCTAssertTrue(app.staticTexts["visibleSpent"].waitForExistence(timeout: 5) || app.otherElements["visibleSpent"].exists)
+        XCTAssertEqual(rows.count, 2)
+        app.buttons["Income"].tap()
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5))
+        app.buttons["Payments"].tap()
+        XCTAssertEqual(rows.count, 1)
+        capture("Transactions filtered by type")
+    }
+
+    func testPlannedPaymentIsRecordedAndCountsTowardABudget() {
+        app.launch()
+        openTab("Planning")
+        app.buttons["addPlanningMenu"].tap()
+        app.buttons["addBudget"].tap()
+        enter("budgetName", "Fun")
+        enter("budgetAmount", "50")
+        let category = app.buttons["budgetCategory.entertainment"]
+        reveal(category)
+        category.tap()
+        app.buttons["saveBudget"].tap()
+
+        app.buttons["addPlanningMenu"].tap()
+        app.buttons["addPlan"].tap()
+        enter("planName", "Claude subscription")
+        enter("planAmount", "20")
+        choose("expenseCategory", "Entertainment")
+        app.buttons["savePlan"].tap()
+        allowNotificationsIfAsked()
+        let plan = app.buttons["planRow.Claude subscription"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(plan.label.contains("Due today"), plan.label)
+        assertLabel(of: app.buttons["budgetRow.Fun"], contains: "$50.00 left")
+        capture("Planned payment and budget")
+
+        app.buttons["recordPlan.Claude subscription"].tap()
+        confirm("Paid Today")
+        assertLabel(of: app.buttons["budgetRow.Fun"], contains: "$30.00 left")
+        XCTAssertTrue(plan.exists)
+        XCTAssertFalse(plan.label.contains("Due today"), "The plan moves to next month. \(plan.label)")
+        openTab("Transactions")
+        _ = row(containing: "Claude subscription")
+        openTab("Statistics")
+        XCTAssertTrue(app.staticTexts["Spending by category"].waitForExistence(timeout: 5) || app.staticTexts["Entertainment"].exists)
+        capture("Statistics")
+    }
+
+    func testCustomCategoryCanBeAddedWhileEnteringATransaction() {
+        app.launch()
+        openManualEntry()
+        enter("amountField", "12")
+        app.buttons["newCategory"].tap()
+        enter("categoryName", "Pets")
+        app.buttons["saveCategory"].tap()
+        XCTAssertTrue(app.navigationBars["New Transaction"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["expenseCategory"].value as? String, "Pets", app.debugDescription)
+        app.buttons["saveExpense"].tap()
+        openTab("Transactions")
+        _ = row(containing: "Pets")
     }
 
     func testIntentOCRReviewSaveAndExactDuplicateProtection() {
         app.launch()
         openManualEntry()
         enter("amountField", "10")
-        app.buttons["keyboardSaveExpense"].tap()
-        app.buttons["manualDone"].tap()
+        app.buttons["saveExpense"].tap()
         openReceipt(reference: "A")
         completeImport()
         app.buttons["saveImport"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "125,000", "10.00")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        openTab("Transactions")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "visibleSpent", "125,000", "10.00")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         capture("Separate IDR and USD totals")
         openReceipt(reference: "A")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "already been saved")).firstMatch.waitForExistence(timeout: 15))
@@ -269,7 +367,7 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["saveImport"].isEnabled, app.debugDescription)
         capture("Potential duplicate warning")
         app.buttons["saveImport"].tap()
-        XCTAssertTrue(app.navigationBars["Insights"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 5))
     }
 
     func testAddCaptureShortcutInstallsReadyMadeWorkflow() {
@@ -326,16 +424,14 @@ final class MoneyFinderUITests: XCTestCase {
         app.launch()
         app.buttons["showSettings"].tap()
         let labeledToggle = app.switches["dailyReminderToggle"]
-        XCTAssertTrue(labeledToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        reveal(labeledToggle)
         let toggle = labeledToggle.switches.firstMatch.exists ? labeledToggle.switches.firstMatch : labeledToggle
         let initial = toggle.value as? String
         if initial == "1" { toggle.tap() }
         XCTAssertEqual(toggle.value as? String, "0")
         toggle.tap()
-        let appAllow = app.alerts.buttons["Allow"]
-        let systemAllow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
-        if appAllow.waitForExistence(timeout: 2) { appAllow.tap() }
-        else if systemAllow.waitForExistence(timeout: 2) { systemAllow.tap() }
+        allowNotificationsIfAsked()
         let enabled = NSPredicate(format: "value == %@ AND enabled == true", "1")
         let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: toggle)], timeout: 10)
         capture("Reminder state after permission request")
@@ -376,7 +472,7 @@ final class MoneyFinderUITests: XCTestCase {
             return
         }
         if automatic {
-            let added = app.alerts["Added to Insights"]
+            let added = app.alerts["Added to Transactions"]
             XCTAssertTrue(added.waitForExistence(timeout: 45), app.debugDescription)
             capture("Automatic Added confirmation")
             XCTAssertTrue(added.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "125,000")).firstMatch.exists,
@@ -409,10 +505,56 @@ final class MoneyFinderUITests: XCTestCase {
         if app.buttons["chooseImportDate"].exists { app.buttons["chooseImportDate"].tap() }
         choose("importCategory", "Transport")
     }
+    private func openTab(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), app.debugDescription)
+        tab.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), app.debugDescription)
+    }
+    private func addAccount(_ name: String, balance: String) {
+        let add = app.buttons["addAccount"]
+        reveal(add)
+        add.tap()
+        enter("accountName", name)
+        if !balance.isEmpty { enter("accountBalance", balance) }
+        app.buttons["saveAccount"].tap()
+        XCTAssertTrue(app.buttons["accountRow.\(name)"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+    private var rows: XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "expenseRow."))
+    }
+    private func row(containing text: String) -> XCUIElement {
+        let row = rows.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        return row
+    }
+    private func assertLabel(of element: XCUIElement, contains text: String) {
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 5), .completed, app.debugDescription)
+    }
+    /// Confirmation dialogs are sheets on some iOS versions and popovers on others.
+    private func confirm(_ label: String) {
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last { $0.isHittable }
+            ?? app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), app.debugDescription)
+        button.tap()
+    }
+    private func allowNotificationsIfAsked() {
+        let appAllow = app.alerts.buttons["Allow"]
+        let systemAllow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if appAllow.waitForExistence(timeout: 2) { appAllow.tap() }
+        else if systemAllow.waitForExistence(timeout: 2) { systemAllow.tap() }
+    }
+    /// A multi-line text field is a text view to XCTest.
+    private func field(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
     private func enter(_ identifier: String, _ text: String) {
-        let field = app.textFields[identifier]
+        let field = field(identifier)
+        XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
         reveal(field)
-        field.tap()
+        // The trailing edge puts the insertion point after any existing text.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         if let existing = field.value as? String, existing != field.placeholderValue, !existing.isEmpty {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
         }
