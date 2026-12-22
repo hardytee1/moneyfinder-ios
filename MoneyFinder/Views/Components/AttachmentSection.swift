@@ -22,9 +22,13 @@ struct AttachmentSection: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Attached image")
+                .accessibilityValue(image.shapeDescription)
                 .accessibilityHint("Opens the image")
                 .accessibilityIdentifier("attachmentImage")
-                .sheet(isPresented: $showsPreview) { AttachmentPreview(image: image) }
+                .sheet(isPresented: $showsPreview) {
+                    // Edits replace the image here; the transaction keeps it only when the form is saved.
+                    ImageViewer(source: imageData, edit: Binding(get: { ImageEdit() }, set: apply), tools: .afterEditButton)
+                }
             }
             PhotosPicker(selection: $selection, matching: .images) {
                 Label(imageData == nil ? "Add Image" : "Replace Image", systemImage: "photo.badge.plus")
@@ -46,6 +50,17 @@ struct AttachmentSection: View {
         }
     }
 
+    private func apply(_ edit: ImageEdit) {
+        guard !edit.isIdentity, let imageData else { return }
+        // The kept image is already at most 1600 pixels, so this is quick.
+        do {
+            self.imageData = try AttachmentImage.prepared(imageData, edit: edit)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func load(_ item: PhotosPickerItem) async {
         isLoading = true
         errorMessage = nil
@@ -57,37 +72,6 @@ struct AttachmentSection: View {
             imageData = try await Task.detached { try AttachmentImage.prepared(data) }.value
         } catch {
             errorMessage = error.localizedDescription
-        }
-    }
-}
-
-private struct AttachmentPreview: View {
-    @Environment(\.dismiss) private var dismiss
-    let image: UIImage
-    @State private var zoom: CGFloat = 1
-    @GestureState private var pinch: CGFloat = 1
-
-    var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                let scale = min(max(zoom * pinch, 1), 5)
-                ScrollView([.horizontal, .vertical]) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: geometry.size.width * scale, height: geometry.size.height * scale)
-                }
-                .gesture(
-                    MagnifyGesture()
-                        .updating($pinch) { value, state, _ in state = value.magnification }
-                        .onEnded { zoom = min(max(zoom * $0.magnification, 1), 5) }
-                )
-            }
-            .navigationTitle("Image")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
         }
     }
 }

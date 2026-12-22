@@ -288,6 +288,7 @@ private struct AIServiceEditorView: View {
                 Text("Its key is removed from this iPhone’s Keychain. The key stays active with \(service.provider.name) until you revoke it there.")
             }
         }
+        .holdsIncomingCaptures()
     }
 
     private var keyHelp: String {

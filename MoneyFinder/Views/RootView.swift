@@ -28,6 +28,9 @@ struct RootView: View {
             NavigationStack { StatisticsView() }
                 .tabItem { Label("Statistics", systemImage: "chart.bar") }
                 .tag(AppTab.statistics)
+            NavigationStack { SettingsView() }
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(AppTab.settings)
         }
         .sheet(isPresented: $showsOnboarding) { CaptureOnboardingView() }
         .sheet(item: $router.transactionEditor) { ExpenseEditorView(request: $0) }
@@ -35,6 +38,7 @@ struct RootView: View {
             ImportReviewView(draft: $0)
         }
         .photosPicker(isPresented: $router.showsPhotoPicker, selection: $photo, matching: .images)
+        .cameraImport(isPresented: $router.showsCamera) { await inbox.importCameraPhoto($0) }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {
@@ -49,11 +53,14 @@ struct RootView: View {
             await SimulatorTestSupport.importFixtureIfRequested()
 #endif
             await refreshCaptures()
-            await reminderManager.restoreScheduleIfNeeded()
         }
         // Reschedules whenever a plan is added, changed, recorded, skipped, deleted or restored.
+        // Also runs at launch, which removes the retired daily reminder.
         .task(id: plans.map(PlannedPaymentSnapshot.init)) { await syncReminders() }
         .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                Task { await BackupService().backUpAutomaticallyIfDue(from: modelContext) }
+            }
             guard newPhase == .active else { return }
             Task {
                 await refreshCaptures()

@@ -43,6 +43,19 @@ enum AccountLedger {
         }
     }
 
+    /// Active accounts, those with the most entries since `start` first. Ties keep the user's order.
+    /// A transfer counts for both of its accounts.
+    static func byActivity(_ accounts: [Account], transactions: [Expense], since start: Date) -> [Account] {
+        var counts: [UUID: Int] = [:]
+        for entry in transactions where entry.occurredAt >= start {
+            for id in [entry.accountID, entry.destinationAccountID].compactMap({ $0 }) { counts[id, default: 0] += 1 }
+        }
+        return active(accounts).enumerated().sorted {
+            let (first, second) = (counts[$0.element.id] ?? 0, counts[$1.element.id] ?? 0)
+            return first == second ? $0.offset < $1.offset : first > second
+        }.map(\.element)
+    }
+
     /// Where an entry in this currency goes unless the user picks an account: the first one in their order.
     static func preferred(in accounts: [Account], for profile: CurrencyProfile) -> Account? {
         active(accounts).first { $0.profile == profile }

@@ -13,6 +13,8 @@ struct ImportDraft: Codable, Identifiable {
     var currencyCode = ""
     var merchant = ""
     var date: Date?
+    /// Local wall-clock minutes after midnight, saved as the expense's time. Nil when unknown.
+    var minuteOfDay: Int?
     var category = "uncategorized"
     var message = "Ready to extract text."
     var processed = false
@@ -27,8 +29,11 @@ struct ImportDraft: Codable, Identifiable {
     /// The user's choice in review. Until they choose, saving uses the first account in the draft's currency.
     var accountID: UUID?
     var accountChosen = false
+    /// Rotation and crop for the image kept with the transaction. The screenshot itself never changes,
+    /// so extraction and duplicate checks always use the original.
+    var imageEdit = ImageEdit()
 
-    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, category, message, processed, isPurchase, source, currencyInferred, extractionSucceeded, automaticSaveAllowed, automaticSaveAttempted, amountNeedsReview, accountID, accountChosen }
+    enum CodingKeys: String, CodingKey { case id, createdAt, fingerprint, imageData, recognizedText, amount, currencyCode, merchant, date, minuteOfDay, category, message, processed, isPurchase, source, currencyInferred, extractionSucceeded, automaticSaveAllowed, automaticSaveAttempted, amountNeedsReview, accountID, accountChosen, imageEdit }
     init(fingerprint: String, imageData: Data? = nil) {
         self.fingerprint = fingerprint
         self.imageData = imageData
@@ -44,6 +49,7 @@ struct ImportDraft: Codable, Identifiable {
         currencyCode = try c.decodeIfPresent(String.self, forKey: .currencyCode) ?? ""
         merchant = try c.decodeIfPresent(String.self, forKey: .merchant) ?? ""
         date = try c.decodeIfPresent(Date.self, forKey: .date)
+        minuteOfDay = try c.decodeIfPresent(Int.self, forKey: .minuteOfDay)
         category = try c.decodeIfPresent(String.self, forKey: .category) ?? "uncategorized"
         message = try c.decodeIfPresent(String.self, forKey: .message) ?? "Ready to extract text."
         processed = try c.decodeIfPresent(Bool.self, forKey: .processed) ?? false
@@ -57,5 +63,15 @@ struct ImportDraft: Codable, Identifiable {
         amountNeedsReview = try c.decodeIfPresent(Bool.self, forKey: .amountNeedsReview) ?? false
         accountID = try c.decodeIfPresent(UUID.self, forKey: .accountID)
         accountChosen = try c.decodeIfPresent(Bool.self, forKey: .accountChosen) ?? false
+        // Only changes the kept image, so a damaged value falls back to the whole screenshot instead of losing the draft.
+        imageEdit = (try? c.decodeIfPresent(ImageEdit.self, forKey: .imageEdit)) ?? ImageEdit()
+    }
+
+    /// A Back Tap capture is taken right after paying. When the screenshot shows no time and the transaction
+    /// is on the capture day, the capture time stands in for it. Photos imports may be old, so they get none.
+    mutating func fillCaptureTimeIfNeeded(calendar: Calendar = .autoupdatingCurrent) {
+        guard minuteOfDay == nil, source == .capture, let date,
+              date == SpendingDate.canonicalDate(from: createdAt, calendar: calendar) else { return }
+        minuteOfDay = SpendingDate.minuteOfDay(from: createdAt, calendar: calendar)
     }
 }

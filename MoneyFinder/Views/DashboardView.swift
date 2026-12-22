@@ -1,21 +1,22 @@
 import SwiftData
 import SwiftUI
 
-/// Home: what's left, what needs attention, what's coming up.
+/// Home: what needs attention, this month, what's left, and the latest transactions.
 struct DashboardView: View {
     @Environment(AppRouter.self) private var router
     @Environment(CaptureInbox.self) private var inbox
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var expenses: [Expense]
     @Query private var accounts: [Account]
-    @Query(sort: \PlannedPayment.nextDueAt) private var plans: [PlannedPayment]
     @AppStorage(CapturePreferences.onboardingKey, store: CapturePreferences.defaults) private var setupCompleted = false
-    @State private var showsSettings = false
     @State private var showsSetup = false
     @State private var showsNewAccount = false
+    @State private var showsAllAccounts = false
 
     private static let recentCount = 5
-    private static let upcomingDays = 14
+    private static let accountCount = 3
+    /// How far back entries count toward an account's activity.
+    private static let activityDays = 30
 
     var body: some View {
         TimelineView(.everyMinute) { timeline in
@@ -34,9 +35,8 @@ struct DashboardView: View {
                 }
             }
             captureSection
-            accountsSection
             monthSection(today: today)
-            upcomingSection(today: today)
+            balanceSection(today: today)
             recentSection
         }
         .listStyle(.insetGrouped)
@@ -44,13 +44,8 @@ struct DashboardView: View {
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { AddTransactionMenu() }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                    .accessibilityIdentifier("showSettings")
-            }
         }
         .sheet(isPresented: $showsSetup) { CaptureOnboardingView() }
-        .sheet(isPresented: $showsSettings) { SettingsView() }
         .sheet(isPresented: $showsNewAccount) { AccountEditorView() }
     }
 
@@ -72,8 +67,9 @@ struct DashboardView: View {
         }
     }
 
-    private var accountsSection: some View {
-        let active = AccountLedger.active(accounts)
+    private func balanceSection(today: Date) -> some View {
+        let since = SpendingDate.periodCalendar().date(byAdding: .day, value: -Self.activityDays, to: today) ?? today
+        let active = AccountLedger.byActivity(accounts, transactions: expenses, since: since)
         let balances = AccountLedger.balances(of: active, transactions: expenses)
         return Section {
             if active.isEmpty {
@@ -88,7 +84,7 @@ struct DashboardView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("totalBalance")
-                ForEach(active) { account in
+                ForEach(showsAllAccounts ? active[...] : active.prefix(Self.accountCount)) { account in
                     Button { router.showTransactions(accountID: account.id) } label: {
                         AccountRow(account: account, balance: balances[account.id] ?? 0)
                     }
@@ -96,11 +92,19 @@ struct DashboardView: View {
                     .accessibilityIdentifier("accountRow.\(account.name)")
                     .accessibilityHint("Shows this account’s transactions")
                 }
+                if active.count > Self.accountCount {
+                    Button { withAnimation { showsAllAccounts.toggle() } } label: {
+                        Label(showsAllAccounts ? "Show Less" : "Show More",
+                              systemImage: showsAllAccounts ? "chevron.up" : "chevron.down")
+                    }
+                    .accessibilityLabel(showsAllAccounts ? "Show Less Accounts" : "Show More Accounts")
+                    .accessibilityIdentifier("toggleAllAccounts")
+                }
             }
             Button { showsNewAccount = true } label: { Label("Add Account", systemImage: "plus.circle") }
                 .accessibilityIdentifier("addAccount")
         } header: {
-            Text("Accounts")
+            Text("Balance")
         }
     }
 
@@ -111,22 +115,6 @@ struct DashboardView: View {
                 .accessibilityIdentifier("monthSpent")
             TotalsRow(title: "Income", entries: entries.filter { $0.kind == .income })
                 .accessibilityIdentifier("monthIncome")
-        }
-    }
-
-    @ViewBuilder
-    private func upcomingSection(today: Date) -> some View {
-        let calendar = SpendingDate.periodCalendar()
-        let end = calendar.date(byAdding: .day, value: Self.upcomingDays, to: today) ?? today
-        let upcoming = plans.filter { $0.nextDueAt <= end }
-        if !upcoming.isEmpty {
-            Section("Upcoming") {
-                ForEach(upcoming.prefix(Self.recentCount)) { plan in
-                    Button { router.tab = .planning } label: { PlannedPaymentRow(plan: plan, today: today) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens Planning")
-                }
-            }
         }
     }
 
@@ -159,6 +147,10 @@ struct AddTransactionMenu: View {
                 .accessibilityIdentifier("addManualSpending")
             Button("Import screenshot", systemImage: "photo") { router.showsPhotoPicker = true }
                 .accessibilityIdentifier("importScreenshotAction")
+            if CameraPhoto.isAvailable {
+                Button("Take photo", systemImage: "camera") { router.showsCamera = true }
+                    .accessibilityIdentifier("takePhotoAction")
+            }
         } label: {
             Label("Add", systemImage: "plus")
         }

@@ -7,7 +7,7 @@ struct MoneyFinderApp: App {
 #if DEBUG
     private let storage = SimulatorTestSupport.makeContainer()
 #endif
-    @State private var reminderManager = ReminderManager(defaults: CapturePreferences.defaults)
+    @State private var reminderManager = ReminderManager()
 
     init() {
         // Must be set before launch finishes, or the tap that opened the app is lost.

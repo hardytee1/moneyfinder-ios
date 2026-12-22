@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Apple's shared-shortcut page opens the complete workflow in Shortcuts for confirmation.
 enum CaptureShortcut {
-    static let installationURL = URL(string: "https://www.icloud.com/shortcuts/6f7d66c637fa4709a4bf664d447fcd75")!
+    static let installationURL = URL(string: "https://www.icloud.com/shortcuts/a4aa90e7a46c41c08c73f8e4c41e4473")!
 }
 
 struct AddCaptureShortcutButton: View {
@@ -39,7 +39,6 @@ enum CapturePreferences {
     static let testStartedAtKey = "captureTestStartedAt"
     static let lastCaptureEventKey = "captureLastEvent"
     static let pendingImportKey = "pendingScreenshotImport"
-    static let lastBackupKey = "lastBackupAt"
 
     static var defaults: UserDefaults {
 #if DEBUG

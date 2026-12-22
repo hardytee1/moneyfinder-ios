@@ -75,6 +75,26 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(AccountLedger.preferred(in: accounts, for: .init(code: "EUR", fractionDigits: 2)))
     }
 
+    func testAccountsAreOrderedByRecentActivity() {
+        let unused = Account(name: "Unused", profile: usd, sortOrder: 0)
+        let formerlyBusy = Account(name: "Formerly busy", profile: usd, sortOrder: 1)
+        let receiving = Account(name: "Receiving", profile: usd, sortOrder: 2)
+        let busy = Account(name: "Busy", profile: usd, sortOrder: 3)
+        let archived = Account(name: "Archived", profile: usd, sortOrder: 4, isArchived: true)
+        let since = day(2026, 12, 1)
+        let old = (1...3).map { entry(.payment, 100, usd, on: day(2026, 11, $0), from: formerlyBusy) }
+        let recent = [
+            entry(.payment, 100, usd, on: since, from: busy),
+            entry(.transfer, 100, usd, from: busy, to: receiving),
+            entry(.payment, 100, usd, from: archived),
+            entry(.payment, 100, usd),
+        ]
+        let ordered = AccountLedger.byActivity(
+            [archived, busy, receiving, formerlyBusy, unused], transactions: old + recent, since: since)
+        XCTAssertEqual(ordered.map(\.name), ["Busy", "Receiving", "Unused", "Formerly busy"],
+                       "Both sides of a transfer count, old entries don't, and ties keep the user's order")
+    }
+
     func testZeroIsOnlyAcceptedWhereAllowed() throws {
         let locale = Locale(identifier: "en_US")
         XCTAssertThrowsError(try CurrencyAmount.parseMinorUnits("0", profile: usd, locale: locale))
@@ -92,7 +112,7 @@ final class LedgerTests: XCTestCase {
         [dollars, rupiah, other].forEach(context.insert)
         let now = Date.now
         func draft(_ fingerprint: String, _ amount: String) -> ImportDraft {
-            var draft = ImportDraft(fingerprint: fingerprint)
+            var draft = ImportDraft(fingerprint: fingerprint, imageData: syntheticScreenshot())
             draft.source = .capture
             draft.createdAt = now
             draft.amount = amount
@@ -100,10 +120,12 @@ final class LedgerTests: XCTestCase {
             draft.date = SpendingDate.canonicalDate(from: now)
             return draft
         }
-        let saved = try ImportExpenseCommit.save(draft("default", "1000"), in: context, allowSimilar: false, now: now)
+        var timed = draft("default", "1000")
+        timed.minuteOfDay = 845
+        let saved = try ImportExpenseCommit.save(timed, in: context, allowSimilar: false, now: now)
         XCTAssertEqual(saved.accountID, rupiah.id)
         XCTAssertEqual(saved.kind, .payment)
-        XCTAssertEqual(saved.minuteOfDay, SpendingDate.minuteOfDay(from: now))
+        XCTAssertEqual(saved.minuteOfDay, 845)
 
         var chosen = draft("chosen", "2000")
         chosen.accountChosen = true
@@ -120,11 +142,6 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(
             try ImportExpenseCommit.save(mismatched, in: context, allowSimilar: false, now: now).accountID, rupiah.id,
             "Rupiah must never be saved to a dollar account")
-
-        var imported = draft("imported", "5000")
-        imported.source = .manual
-        XCTAssertNil(try ImportExpenseCommit.save(imported, in: context, allowSimilar: false, now: now).minuteOfDay,
-                     "An imported photo may be old, so its time isn't known")
     }
 
     // MARK: Transactions
@@ -155,6 +172,45 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(amounts(filter), [1, 2, 3, 4])
         filter = TransactionFilter(dateRange: .custom, customStart: day(2026, 12, 1), customEnd: day(2026, 11, 30))
         XCTAssertEqual(amounts(filter), [1, 4], "Both days count, in either order")
+    }
+
+    func testSearchMatchesNotesCategoriesAccountsAndAmounts() {
+        let bank = Account(name: "Everyday Bank", profile: usd)
+        let cash = Account(name: "Cash", profile: usd)
+        let hobby = CustomCategory(name: "Hobbies")
+        let directory = LedgerDirectory(categories: [hobby], accounts: [bank, cash])
+        let today = day(2026, 12, 17)
+        let cafe = entry(.payment, 123_450, usd, on: today, category: "food", from: bank)
+        cafe.note = "Café with Sam"
+        let paint = entry(.payment, 5, usd, on: day(2025, 3, 1), category: hobby.rawValue, from: cash)
+        let transfer = entry(.transfer, 5_000, usd, on: today, from: bank, to: cash)
+        let rupiah = entry(.payment, 125_000, idr, on: today)
+        let all = [cafe, paint, transfer, rupiah]
+        func found(_ text: String, locale: String = "en_US", _ filter: TransactionFilter = .init()) -> [UUID] {
+            var filter = filter
+            filter.searchText = text
+            return filter.apply(
+                to: all, today: today, directory: directory, calendar: calendar, locale: Locale(identifier: locale)
+            ).map(\.id)
+        }
+        XCTAssertEqual(found("  "), [cafe.id, transfer.id, rupiah.id], "Blank text keeps the monthly view")
+        XCTAssertEqual(found("cafe"), [cafe.id], "Case and accents don't matter")
+        XCTAssertEqual(found("sam everyday"), [cafe.id], "Words may match different fields")
+        XCTAssertEqual(found("sam cash"), [], "Every word must match")
+        XCTAssertEqual(found("hobb"), [paint.id], "Other months are searched, with custom category names")
+        XCTAssertEqual(found("cash"), [paint.id, transfer.id], "Both accounts of a transfer count")
+        XCTAssertEqual(found("uncategorized"), [rupiah.id], "A transfer isn't shown with a category")
+        XCTAssertEqual(found("$1,234.5"), [cafe.id])
+        XCTAssertEqual(found("1.234,5", locale: "id_ID"), [cafe.id])
+        XCTAssertEqual(found("125.000", locale: "id_ID"), [rupiah.id])
+        XCTAssertEqual(found("125.000"), [rupiah.id], "Rupiah has no decimals, so its dots are grouping in any region")
+        XCTAssertEqual(found("0.05"), [paint.id])
+        XCTAssertEqual(found("50"), [transfer.id], "Amounts match from their first digit")
+        XCTAssertEqual(found("½"), [])
+        XCTAssertEqual(found("bank", .init(kind: .transfer)), [transfer.id], "Other filters still apply")
+        XCTAssertEqual(
+            found("cash", .init(dateRange: .custom, customStart: today, customEnd: today)), [transfer.id],
+            "Chosen dates still apply")
     }
 
     func testDaysAreNewestFirstAndOrderedByTime() {
@@ -358,6 +414,91 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<ExpenseAttachment>()), 0)
     }
 
+    func testImageEditRotatesLeftThenCrops() throws {
+        // Left half red, right half blue.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        let original = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 100), format: format).pngData {
+            UIColor.red.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            UIColor.blue.setFill()
+            $0.fill(CGRect(x: 100, y: 0, width: 100, height: 100))
+        }
+        var edit = ImageEdit()
+        edit.rotateLeft()
+        let turned = try XCTUnwrap(AttachmentImage.rendered(original, edit: edit, maxPixelSize: 400))
+        XCTAssertEqual([turned.width, turned.height], [100, 200])
+        XCTAssertEqual(color(turned, x: 50, y: 50), "blue", "Turning left brings the right side to the top")
+        XCTAssertEqual(color(turned, x: 50, y: 150), "red")
+
+        edit.crop = CGRect(x: 0, y: 0, width: 1, height: 0.5)
+        let top = try XCTUnwrap(AttachmentImage.rendered(original, edit: edit, maxPixelSize: 400))
+        XCTAssertEqual([top.width, top.height], [100, 100])
+        XCTAssertEqual(color(top, x: 50, y: 50), "blue")
+        XCTAssertEqual(color(top, x: 50, y: 95), "blue")
+
+        // The crop turns with the image, so it keeps framing the blue half.
+        edit.rotateLeft()
+        XCTAssertEqual(edit.crop, CGRect(x: 0, y: 0, width: 0.5, height: 1))
+        edit.rotateLeft()
+        edit.rotateLeft()
+        XCTAssertEqual(edit.turns, 0)
+        XCTAssertEqual(edit.crop, CGRect(x: 0.5, y: 0, width: 0.5, height: 1))
+        let kept = try XCTUnwrap(AttachmentImage.rendered(original, edit: edit, maxPixelSize: 400))
+        XCTAssertEqual([kept.width, kept.height], [100, 100])
+        XCTAssertEqual(color(kept, x: 5, y: 50), "blue")
+        XCTAssertEqual(UIImage(data: try AttachmentImage.prepared(original, edit: edit))?.size, CGSize(width: 100, height: 100))
+
+        let large = UIGraphicsImageRenderer(size: CGSize(width: 4000, height: 2000), format: format).pngData {
+            UIColor.red.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 4000, height: 2000))
+        }
+        XCTAssertEqual(UIImage(data: try AttachmentImage.prepared(large, edit: ImageEdit(quarterTurns: 1)))?.size,
+                       CGSize(width: 800, height: 1600), "An edited image is reduced like any other")
+    }
+
+    func testImageEditIgnoresWholeAndDamagedCrops() {
+        XCTAssertTrue(ImageEdit().isIdentity)
+        XCTAssertTrue(ImageEdit(quarterTurns: 4).isIdentity)
+        XCTAssertEqual(ImageEdit(quarterTurns: -1).turns, 3)
+        XCTAssertTrue(ImageEdit(crop: ImageEdit.wholeImage).isIdentity)
+        XCTAssertNil(ImageEdit(crop: CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1)).validCrop)
+        XCTAssertNil(ImageEdit(crop: CGRect(x: 2, y: 2, width: 1, height: 1)).validCrop)
+        XCTAssertNil(ImageEdit(crop: CGRect(x: 0.5, y: 0.5, width: 0.001, height: 0.5)).validCrop)
+        XCTAssertEqual(ImageEdit(crop: CGRect(x: -0.5, y: 0.25, width: 1, height: 0.5)).validCrop,
+                       CGRect(x: 0, y: 0.25, width: 0.5, height: 0.5))
+    }
+
+    func testCropHandlesStayInsideTheImageAndKeepAMinimumSize() {
+        let minimum = CGSize(width: 0.1, height: 0.1)
+        let whole = ImageEdit.wholeImage
+        XCTAssertEqual(CropHandle.topLeading.resized(whole, by: CGSize(width: 0.25, height: 0.5), minimum: minimum),
+                       CGRect(x: 0.25, y: 0.5, width: 0.75, height: 0.5))
+        XCTAssertEqual(CropHandle.trailing.resized(whole, by: CGSize(width: 0.25, height: 0.5), minimum: minimum), whole,
+                       "An edge moves one side only, and never past the image")
+        XCTAssertEqual(CropHandle.bottom.resized(whole, by: CGSize(width: 0, height: -2), minimum: minimum),
+                       CGRect(x: 0, y: 0, width: 1, height: 0.1))
+        XCTAssertEqual(CropHandle.leading.resized(CGRect(x: 0.5, y: 0, width: 0.5, height: 1), outward: 0.25, minimum: minimum),
+                       CGRect(x: 0.25, y: 0, width: 0.75, height: 1))
+        XCTAssertEqual(CropHandle.moved(CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25), by: CGSize(width: 1, height: -1)),
+                       CGRect(x: 0.75, y: 0, width: 0.25, height: 0.25))
+    }
+
+    /// "red", "blue" or "other", for the pixel at x, y from the top left.
+    private func color(_ image: CGImage, x: Int, y: Int) -> String {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        pixel.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+        }
+        if pixel[0] > 200, pixel[2] < 60 { return "red" }
+        if pixel[2] > 200, pixel[0] < 60 { return "blue" }
+        return "other"
+    }
+
     // MARK: Backup
 
     private func fill(_ context: ModelContext) throws {
@@ -405,7 +546,7 @@ final class LedgerTests: XCTestCase {
 
         let target = try makeContainer()
         let defaults = try temporaryDefaults()
-        try decoded.restore(in: target.mainContext, defaults: defaults)
+        try decoded.restore(in: target.mainContext, mode: .replace, defaults: defaults)
         XCTAssertEqual(try LedgerBackup(of: target.mainContext, now: day(2026, 12, 17), currency: idr), backup)
         XCTAssertEqual(AppCurrency.current(defaults: defaults, locale: Locale(identifier: "en_US")), idr)
     }
@@ -424,9 +565,76 @@ final class LedgerTests: XCTestCase {
         context.insert(Account(name: "Later", profile: usd))
         try context.save()
 
-        try backup.restore(in: context, defaults: temporaryDefaults())
+        try backup.restore(in: context, mode: .replace, defaults: temporaryDefaults())
         XCTAssertEqual(try LedgerBackup(of: context, now: day(2026, 12, 17), currency: usd), backup)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<ExpenseAttachment>()), 1)
+    }
+
+    func testMergeAddsOnlyWhatIsMissing() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        try fill(context)
+        let backup = try LedgerBackup(of: context, now: day(2026, 12, 17), currency: idr)
+        for expense in try context.fetch(FetchDescriptor<Expense>()) {
+            if expense.kind == .transfer { context.delete(expense) } else { expense.note = "Edited later" }
+        }
+        try context.fetch(FetchDescriptor<Budget>()).forEach(context.delete)
+        context.insert(entry(.payment, 77, usd))
+        try context.save()
+
+        let defaults = try temporaryDefaults()
+        AppCurrency.set(usd, defaults: defaults)
+        let summary = try backup.restore(in: context, mode: .merge, defaults: defaults)
+        XCTAssertEqual(summary, RestoreSummary(added: 2, skipped: 5), "The transfer and the budget come back")
+        let entries = try context.fetch(FetchDescriptor<Expense>())
+        XCTAssertEqual(entries.count, 3)
+        XCTAssertTrue(entries.contains { $0.note == "Edited later" && $0.attachment != nil }, "Later edits stay")
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Budget>()), 1)
+        XCTAssertEqual(AppCurrency.current(defaults: defaults), usd, "A merge keeps the app's currency")
+        XCTAssertEqual(try backup.restore(in: context, mode: .merge, defaults: defaults),
+                       RestoreSummary(added: 0, skipped: 7), "Merging again changes nothing")
+    }
+
+    func testMergeIntoAnEmptyLedgerRestoresEverything() throws {
+        let source = try makeContainer()
+        try fill(source.mainContext)
+        let backup = try LedgerBackup(of: source.mainContext, now: day(2026, 12, 17), currency: idr)
+        let target = try makeContainer()
+        let defaults = try temporaryDefaults()
+        AppCurrency.set(usd, defaults: defaults)
+        try backup.restore(in: target.mainContext, mode: .merge, defaults: defaults)
+        XCTAssertEqual(try LedgerBackup(of: target.mainContext, now: day(2026, 12, 17), currency: idr), backup)
+        XCTAssertEqual(AppCurrency.current(defaults: defaults), idr)
+    }
+
+    func testMergeFitsTheLedgerItJoins() throws {
+        let source = try makeContainer()
+        try fill(source.mainContext)
+        let backup = try LedgerBackup(of: source.mainContext, now: day(2026, 12, 17), currency: usd)
+        let bankID = try XCTUnwrap(backup.accounts.first { $0.name == "Bank" }?.id)
+
+        let target = try makeContainer()
+        let context = target.mainContext
+        let mine = Account(name: "Mine", profile: idr, sortOrder: 4)
+        // The same account, moved to another currency while it had no transactions.
+        let bank = Account(id: bankID, name: "Bank", profile: idr, sortOrder: 5)
+        let reimported = entry(.payment, 1_250, usd)
+        reimported.importFingerprint = "fingerprint"
+        [mine, bank].forEach(context.insert)
+        context.insert(reimported)
+        try context.save()
+
+        let summary = try backup.restore(in: context, mode: .merge, defaults: temporaryDefaults())
+        XCTAssertEqual(summary, RestoreSummary(added: 5, skipped: 2), "The bank and the same screenshot are here already")
+        let entries = try context.fetch(FetchDescriptor<Expense>())
+        XCTAssertEqual(entries.filter { $0.importFingerprint == "fingerprint" }.map(\.id), [reimported.id])
+        let transfer = try XCTUnwrap(entries.first { $0.kind == .transfer })
+        XCTAssertNil(transfer.accountID, "Dollars can't leave an account that is now in rupiah")
+        XCTAssertNotNil(transfer.destinationAccountID)
+        XCTAssertNil(try context.fetch(FetchDescriptor<PlannedPayment>()).first?.accountID)
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        XCTAssertEqual(accounts.first { $0.name == "Cash" }?.sortOrder, 6, "New accounts go last")
+        XCTAssertEqual(AccountLedger.preferred(in: accounts, for: idr)?.id, mine.id)
     }
 
     func testDamagedForeignAndNewerBackupsAreRefused() throws {

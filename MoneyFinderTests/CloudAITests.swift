@@ -169,8 +169,10 @@ final class CloudAITests: XCTestCase {
         XCTAssertEqual(sparse.normalizedAmount, "", "A bare number without the printed total can't be checked")
         XCTAssertEqual(sparse.category, "food")
         XCTAssertFalse(sparse.isPurchase)
-        let number = try decode(#"{"amount":"USD 12.50","normalizedAmount":12.50,"currency":"USD"}"#)
+        XCTAssertEqual(sparse.timeText, "")
+        let number = try decode(#"{"amount":"USD 12.50","normalizedAmount":12.50,"currency":"USD","timeText":"14:05"}"#)
         XCTAssertEqual(number.normalizedAmount, "12.5")
+        XCTAssertEqual(number.timeText, "14:05")
     }
 
     func testCloudSchemaMatchesOnDeviceFields() throws {

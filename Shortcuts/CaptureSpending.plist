@@ -52,7 +52,7 @@
 				<key>AppIntentDescriptor</key>
 				<dict>
 					<key>BundleIdentifier</key>
-					<string>com.example.MoneyFinder</string>
+					<string>com.sienta01.MoneyFinder</string>
 					<key>Name</key>
 					<string>Import Screenshot</string>
 					<key>AppIntentIdentifier</key>

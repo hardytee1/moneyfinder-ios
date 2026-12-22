@@ -6,6 +6,7 @@ struct TransactionsView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.ledgerDirectory) private var directory
     @Query private var expenses: [Expense]
     @Query private var accounts: [Account]
     @State private var pendingDeletion: Expense?
@@ -19,7 +20,7 @@ struct TransactionsView: View {
 
     private func content(today: Date) -> some View {
         @Bindable var router = router
-        let visible = router.transactionFilter.apply(to: expenses, today: today)
+        let visible = router.transactionFilter.apply(to: expenses, today: today, directory: directory)
         let days = TransactionDay.group(visible)
         return List {
             Section {
@@ -49,7 +50,10 @@ struct TransactionsView: View {
                         .accessibilityIdentifier("visibleIncome")
                 }
             }
-            if days.isEmpty {
+            if days.isEmpty, router.transactionFilter.isSearching, !router.transactionFilter.isNarrowed {
+                ContentUnavailableView.search(text: router.transactionFilter.searchText.trimmed)
+                    .listRowBackground(Color.clear)
+            } else if days.isEmpty {
                 ContentUnavailableView(
                     "No Transactions", systemImage: "list.bullet.rectangle",
                     description: Text(expenses.isEmpty
@@ -64,6 +68,11 @@ struct TransactionsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // Always shown: the other placements hide the field until the list is pulled down.
+        .searchable(
+            text: $router.transactionFilter.searchText, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Note, category, account or amount")
+        .autocorrectionDisabled()
         .navigationTitle("Transactions")
         .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
         .toolbar {
@@ -91,7 +100,7 @@ struct TransactionsView: View {
     private func dateControls(today: Date) -> some View {
         @Bindable var router = router
         let calendar = SpendingDate.periodCalendar()
-        switch router.transactionFilter.dateRange {
+        switch router.transactionFilter.effectiveDateRange {
         case .month:
             let interval = PeriodSpendingCalculator.interval(
                 for: .month, containing: router.transactionFilter.monthAnchor ?? today, calendar: calendar)

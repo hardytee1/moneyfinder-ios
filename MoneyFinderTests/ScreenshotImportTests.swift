@@ -1,4 +1,5 @@
 import FoundationModels
+import ImageIO
 import SwiftData
 import UIKit
 import XCTest
@@ -23,6 +24,8 @@ final class ScreenshotImportTests: XCTestCase {
         XCTAssertFalse(drafts[0].automaticSaveAttempted)
         XCTAssertNil(drafts[0].accountID)
         XCTAssertFalse(drafts[0].accountChosen)
+        XCTAssertNil(drafts[0].minuteOfDay)
+        XCTAssertTrue(drafts[0].imageEdit.isIdentity)
     }
 
     @MainActor
@@ -42,12 +45,13 @@ final class ScreenshotImportTests: XCTestCase {
     @MainActor
     func testAutomaticCommitRequiresSuccessfulCaptureAndRejectsDuplicates() throws {
         let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
-        var draft = ImportDraft(fingerprint: "automatic-fixture")
+        var draft = ImportDraft(fingerprint: "automatic-fixture", imageData: syntheticScreenshot())
         draft.source = .capture; draft.currencyInferred = false; draft.automaticSaveAllowed = true; draft.extractionSucceeded = true; draft.isPurchase = true
         let now = Date.now
         draft.amount = "125000"; draft.currencyCode = "IDR"; draft.date = SpendingDate.canonicalDate(from: now); draft.category = "food"
         XCTAssertTrue(ImportExpenseCommit.automaticallyEligible(draft, now: now))
-        try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, now: now, automatic: true)
+        let saved = try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, now: now, automatic: true)
+        XCTAssertNotNil(saved.attachment, "An automatic save keeps the screenshot too")
         XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true, automatic: true))
         var similar = draft; similar.fingerprint = "similar-fixture"
         XCTAssertThrowsError(try ImportExpenseCommit.save(similar, in: container.mainContext, allowSimilar: true, automatic: true))
@@ -60,7 +64,7 @@ final class ScreenshotImportTests: XCTestCase {
     @MainActor
     func testAutomaticCommitDoesNotWriteOptedOutFailedOrUnpaidDrafts() throws {
         let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
-        var base = ImportDraft(fingerprint: "eligibility")
+        var base = ImportDraft(fingerprint: "eligibility", imageData: syntheticScreenshot())
         base.source = .capture; base.currencyInferred = false; base.automaticSaveAllowed = true; base.extractionSucceeded = true; base.isPurchase = true
         base.amount = "5000"; base.currencyCode = "IDR"; base.date = SpendingDate.canonicalDate(from: .now)
         let mutations: [(inout ImportDraft) -> Void] = [
@@ -232,7 +236,7 @@ final class ScreenshotImportTests: XCTestCase {
     @MainActor
     func testDraftDoesNotEnterLedgerUntilCommittedAndCannotBeCommittedTwice() throws {
         let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
-        var draft = ImportDraft(fingerprint: "commit-fixture")
+        var draft = ImportDraft(fingerprint: "commit-fixture", imageData: syntheticScreenshot())
         draft.amount = "125000"
         draft.currencyCode = "IDR"
         draft.date = SpendingDate.canonicalDate(from: .now)
@@ -248,9 +252,86 @@ final class ScreenshotImportTests: XCTestCase {
     }
 
     @MainActor
+    func testCommitAlwaysKeepsTheScreenshotAsTheAttachment() throws {
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        var draft = ImportDraft(fingerprint: "attachment-fixture")
+        draft.amount = "125000"
+        draft.currencyCode = "IDR"
+        draft.date = SpendingDate.canonicalDate(from: .now)
+        XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: context, allowSimilar: false)) {
+            XCTAssertEqual($0 as? ImportExpenseCommit.CommitError, .screenshotUnavailable)
+        }
+        draft.imageData = Data("not an image".utf8)
+        XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: context, allowSimilar: false)) {
+            XCTAssertEqual($0 as? ImportExpenseCommit.CommitError, .screenshotUnavailable)
+        }
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Expense>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ExpenseAttachment>()), 0)
+
+        draft.imageData = syntheticScreenshot(width: 2000, height: 1000)
+        let saved = try ImportExpenseCommit.save(draft, in: context, allowSimilar: false)
+        let image = try XCTUnwrap(saved.attachment?.imageData)
+        XCTAssertEqual(UIImage(data: image)?.size, CGSize(width: 1600, height: 800), "Stored like any attachment: a reduced copy")
+        XCTAssertEqual(image.prefix(2), Data([0xFF, 0xD8]), "A JPEG copy, so the original's metadata isn't kept")
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ExpenseAttachment>()), 1)
+
+        var turned = draft
+        turned.fingerprint = "attachment-turned"
+        turned.amount = "130000"
+        turned.imageEdit.rotateLeft()
+        let rotated = try ImportExpenseCommit.save(turned, in: context, allowSimilar: false)
+        XCTAssertEqual(UIImage(data: try XCTUnwrap(rotated.attachment?.imageData))?.size, CGSize(width: 800, height: 1600),
+                       "The kept image is turned as it was in review")
+    }
+
+    func testDraftKeepsItsImageEditAndSurvivesADamagedOne() throws {
+        var draft = ImportDraft(fingerprint: "edited")
+        draft.imageEdit.rotateLeft()
+        draft.imageEdit.crop = CGRect(x: 0.125, y: 0.25, width: 0.5, height: 0.5)
+        let decoded = try JSONDecoder().decode(ImportDraft.self, from: JSONEncoder().encode(draft))
+        XCTAssertEqual(decoded.imageEdit, draft.imageEdit)
+        let damaged = #"{"fingerprint":"damaged","amount":"5000","imageEdit":{"quarterTurns":"left"}}"#
+        let survived = try JSONDecoder().decode(ImportDraft.self, from: Data(damaged.utf8))
+        XCTAssertEqual(survived.amount, "5000")
+        XCTAssertTrue(survived.imageEdit.isIdentity)
+    }
+
+    func testCameraPhotoIsImportedUprightAndWithinLimits() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let raw = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 300, height: 100), format: format).image {
+            UIColor.white.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 300, height: 100))
+        }.cgImage)
+        // The camera delivers a portrait photo as landscape pixels with an orientation.
+        let portrait = try XCTUnwrap(CameraPhoto.jpeg(UIImage(cgImage: raw, scale: 1, orientation: .right)))
+        let properties = try XCTUnwrap(CGImageSourceCreateWithData(portrait as CFData, nil)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any])
+        XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, 100)
+        XCTAssertEqual(properties[kCGImagePropertyPixelHeight] as? Int, 300)
+        XCTAssertEqual(properties[kCGImagePropertyOrientation] as? Int ?? 1, 1)
+
+        let wide = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 5000, height: 1000), format: format).image {
+            UIColor.white.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 5000, height: 1000))
+        }.cgImage)
+        let reduced = try XCTUnwrap(CameraPhoto.jpeg(UIImage(cgImage: wide)))
+        XCTAssertEqual(UIImage(data: reduced)?.size, CGSize(width: 4096, height: 819))
+
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = ImportStore(directory: directory)
+        let id = try await store.receive(portrait)
+        let drafts = try await store.drafts()
+        XCTAssertEqual(drafts.first?.id, id)
+        XCTAssertEqual(drafts.first?.source, .manual, "A camera photo is always reviewed")
+    }
+
+    @MainActor
     func testMissingDateCannotEnterLedger() throws {
         let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
-        var draft = ImportDraft(fingerprint: "missing-date")
+        var draft = ImportDraft(fingerprint: "missing-date", imageData: syntheticScreenshot())
         draft.amount = "125000"
         draft.currencyCode = "IDR"
         XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true))
@@ -284,7 +365,7 @@ final class ScreenshotImportTests: XCTestCase {
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Kiritimati"))
         let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-01-01T23:00:00Z"))
         let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
-        var draft = ImportDraft(fingerprint: "timezone-fixture")
+        var draft = ImportDraft(fingerprint: "timezone-fixture", imageData: syntheticScreenshot())
         draft.amount = "125000"
         draft.currencyCode = "IDR"
         draft.date = SpendingDate.canonicalDate(from: now, calendar: calendar)
@@ -304,10 +385,70 @@ final class ScreenshotImportTests: XCTestCase {
         XCTAssertNil(ImportValidation.normalizedAmount("0", profile: idr))
     }
 
+    func testPrintedTimesAreReadStrictly() {
+        XCTAssertEqual(ImportValidation.minuteOfDay("14:05"), 845)
+        XCTAssertEqual(ImportValidation.minuteOfDay(" 9:30 "), 570)
+        XCTAssertEqual(ImportValidation.minuteOfDay("00:00"), 0)
+        XCTAssertEqual(ImportValidation.minuteOfDay("23:59:59"), 1439)
+        XCTAssertEqual(ImportValidation.minuteOfDay("2:05 PM"), 845)
+        XCTAssertEqual(ImportValidation.minuteOfDay("12:15 a.m."), 15)
+        XCTAssertEqual(ImportValidation.minuteOfDay("12:15pm"), 735)
+        for invalid in ["", "24:00", "14:60", "14:05:60", "13:00 PM", "0:30 AM", "14.05", "1405", "14:05 WIB", "noon", "12.50"] {
+            XCTAssertNil(ImportValidation.minuteOfDay(invalid), invalid)
+        }
+    }
+
+    func testImportTimeComesFromTheScreenshotThenTheCaptureAndIsNeverInvented() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("Requires Foundation Models schema") }
+        let takenAt = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 28, hour: 13, minute: 30)))
+        func fields(date: String, time: String) -> ScreenshotFields {
+            ScreenshotFields(amount: "125.000", normalizedAmount: "125000", currency: "IDR",
+                merchant: "Sample", dateText: date, timeText: time, category: "food", isPurchase: true)
+        }
+        func draft(_ source: ImportSource) -> ImportDraft {
+            var draft = ImportDraft(fingerprint: "time-\(source)")
+            draft.source = source
+            draft.createdAt = takenAt
+            return draft
+        }
+        let printed = ScreenshotExtraction.applying(fields(date: "2026-10-27", time: "21:45"), to: draft(.manual))
+        XCTAssertEqual(printed.minuteOfDay, 1305, "A printed time is used for any import")
+        XCTAssertEqual(ScreenshotExtraction.applying(fields(date: "2026-10-28", time: ""), to: draft(.capture)).minuteOfDay, 810,
+                       "A same-day capture without a printed time uses the capture time")
+        XCTAssertNil(ScreenshotExtraction.applying(fields(date: "2026-10-27", time: ""), to: draft(.capture)).minuteOfDay,
+                     "A capture of an earlier day has no known time")
+        XCTAssertNil(ScreenshotExtraction.applying(fields(date: "2026-10-28", time: ""), to: draft(.manual)).minuteOfDay,
+                     "A photo may be old, so its import time says nothing")
+        XCTAssertNil(ScreenshotExtraction.applying(fields(date: "2026-10-27", time: "14:05 WIB"), to: draft(.manual)).minuteOfDay)
+
+        var edited = printed
+        edited.minuteOfDay = 600
+        XCTAssertEqual(ScreenshotExtraction.applying(fields(date: "2026-10-27", time: "21:45"), to: edited).minuteOfDay, 600,
+                       "Retry keeps the reviewed time")
+        let reloaded = try JSONDecoder().decode(ImportDraft.self, from: JSONEncoder().encode(edited))
+        XCTAssertEqual(reloaded.minuteOfDay, 600)
+    }
+
+    @MainActor
+    func testImportTimeIsSavedAndRevalidated() throws {
+        let container = try LedgerStore.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
+        var draft = ImportDraft(fingerprint: "time-commit", imageData: syntheticScreenshot())
+        draft.amount = "125000"
+        draft.currencyCode = "IDR"
+        draft.date = SpendingDate.canonicalDate(from: .now)
+        draft.minuteOfDay = 1440
+        XCTAssertThrowsError(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: false))
+        draft.minuteOfDay = 845
+        XCTAssertEqual(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: false).minuteOfDay, 845)
+        draft.fingerprint = "time-commit-none"
+        draft.minuteOfDay = nil
+        XCTAssertNil(try ImportExpenseCommit.save(draft, in: container.mainContext, allowSimilar: true).minuteOfDay)
+    }
+
     func testUnpaidReceiptRetainsSuggestionsAndRetryPreservesEdits() throws {
         guard #available(iOS 26, *) else { throw XCTSkip("Requires Foundation Models schema") }
         let fields = ScreenshotFields(amount: "512.937", normalizedAmount: "512937", currency: "IDR",
-            merchant: "Sample Restaurant", dateText: "2026-10-28", category: "food", isPurchase: false)
+            merchant: "Sample Restaurant", dateText: "2026-10-28", timeText: "", category: "food", isPurchase: false)
         let draft = ScreenshotExtraction.applying(fields, to: ImportDraft(fingerprint: "synthetic"))
         XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: .init(code: "IDR", fractionDigits: 0)), 512937)
         XCTAssertEqual(draft.currencyCode, "IDR")
@@ -334,7 +475,7 @@ final class ScreenshotImportTests: XCTestCase {
         capture.recognizedText = "SAMPLE RESTAURANT\n28 Oct 2026\nGrand Total IDR 60.000\nPAID"
         // Reproduces the simulator model's output: correct copied text, wrong normalization.
         let fields = ScreenshotFields(amount: "IDR 60.000", normalizedAmount: "60.00", currency: "IDR",
-            merchant: "Sample Restaurant", dateText: "2026-10-28", category: "food", isPurchase: true)
+            merchant: "Sample Restaurant", dateText: "2026-10-28", timeText: "", category: "food", isPurchase: true)
         let draft = ScreenshotExtraction.applying(fields, to: capture)
         XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: idr), 60000)
         XCTAssertTrue(draft.amountNeedsReview)
@@ -360,7 +501,7 @@ final class ScreenshotImportTests: XCTestCase {
             capture.automaticSaveAllowed = true
             capture.recognizedText = "IDR\n" + sample.text
             let fields = ScreenshotFields(amount: sample.printed, normalizedAmount: sample.normalized, currency: "IDR",
-                merchant: "Sample", dateText: "2026-10-28", category: "food", isPurchase: true)
+                merchant: "Sample", dateText: "2026-10-28", timeText: "", category: "food", isPurchase: true)
             let draft = ScreenshotExtraction.applying(fields, to: capture)
             XCTAssertEqual(try CurrencyAmount.parseMinorUnits(draft.amount, profile: idr), sample.expected)
             XCTAssertFalse(draft.amountNeedsReview, sample.printed)
@@ -373,7 +514,7 @@ final class ScreenshotImportTests: XCTestCase {
     func testRejectedImageFallsBackToRecognizedTextOnce() async throws {
         guard #available(iOS 27, *) else { throw XCTSkip("Requires image API errors") }
         let expected = ScreenshotFields(amount: "125.000", normalizedAmount: "125000", currency: "IDR",
-            merchant: "Sample", dateText: "2026-10-28", category: "food", isPurchase: true)
+            merchant: "Sample", dateText: "2026-10-28", timeText: "", category: "food", isPurchase: true)
         var imageCalls = 0
         var textCalls = 0
         let result = try await ScreenshotExtraction.imageOrText(hasText: true) {
@@ -485,6 +626,16 @@ final class ScreenshotImportTests: XCTestCase {
                 in: CGRect(x: 40, y: 40, width: 900, height: 420),
                 withAttributes: [.font: UIFont.systemFont(ofSize: 44), .foregroundColor: UIColor.black])
         }
+    }
+}
+
+/// A plain synthetic image, in pixels. A draft needs one to be saved, because every import keeps its screenshot.
+func syntheticScreenshot(width: CGFloat = 60, height: CGFloat = 120) -> Data {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).pngData { context in
+        UIColor.white.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     }
 }
 

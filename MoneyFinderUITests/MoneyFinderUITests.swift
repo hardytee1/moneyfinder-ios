@@ -81,6 +81,7 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Dashboard"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pendingCapture.")).firstMatch.exists)
         openTab("Transactions")
+        assertLabel(of: row(containing: "Edited automatic capture"), contains: "Has image")
         row(containing: "Edited automatic capture").tap()
         XCTAssertEqual(field("expenseNote").value as? String, "Edited automatic capture")
         app.buttons["cancelExpense"].tap()
@@ -146,9 +147,8 @@ final class MoneyFinderUITests: XCTestCase {
     }
 
     private func addCustomService(_ server: SyntheticAIServer) {
-        app.buttons["showSettings"].tap()
+        openTab("Settings")
         let link = app.buttons["aiServices"]
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), app.debugDescription)
         reveal(link)
         link.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Text recognition only")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
@@ -217,6 +217,36 @@ final class MoneyFinderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5))
     }
 
+    func testTransactionsAreFoundBySearching() {
+        app.launch()
+        for (amount, note) in [("15", "Pharmacy"), ("30", "Weekly shop")] {
+            openManualEntry()
+            enter("amountField", amount)
+            enter("expenseNote", note)
+            app.buttons["saveExpense"].tap()
+            _ = row(containing: note)
+        }
+        openTab("Transactions")
+        app.buttons["Previous month"].tap()
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5), app.debugDescription)
+
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("weekly")
+        _ = row(containing: "Weekly shop")
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(app.staticTexts["All dates"].exists, "A search covers every month")
+        assertLabel(of: field("visibleSpent"), contains: "30.00")
+        capture("Transactions found by note")
+
+        search.typeText(" 15")
+        XCTAssertTrue(app.staticTexts["No Results for “weekly 15”"].waitForExistence(timeout: 5), app.debugDescription)
+        capture("No search results")
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 9) + "15")
+        row(containing: "Pharmacy").tap()
+        XCTAssertEqual(field("expenseNote").value as? String, "Pharmacy")
+    }
+
     func testCancelAsksBeforeDiscardingAnUnsavedEntry() {
         app.launch()
         openManualEntry()
@@ -261,6 +291,82 @@ final class MoneyFinderUITests: XCTestCase {
         capture("Transactions filtered by type")
     }
 
+    func testDashboardShowsThreeMostActiveAccountsUntilExpanded() {
+        app.launch()
+        for name in ["One", "Two", "Three"] { addAccount(name, balance: "10") }
+        XCTAssertFalse(app.buttons["toggleAllAccounts"].exists, "Three accounts all fit")
+        let add = app.buttons["addAccount"]
+        reveal(add)
+        add.tap()
+        enter("accountName", "Four")
+        app.buttons["saveAccount"].tap()
+        let toggle = app.buttons["toggleAllAccounts"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["accountRow.Four"].exists)
+        XCTAssertLessThan(field("monthIncome").frame.minY, field("totalBalance").frame.minY)
+        capture("Dashboard with accounts hidden")
+
+        reveal(toggle)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["accountRow.Four"].waitForExistence(timeout: 5), app.debugDescription)
+        reveal(toggle)
+        toggle.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["accountRow.Four"])
+        waitForExpectations(timeout: 5)
+    }
+
+    func testPlanningEmptyStateAddMoreAndEdit() {
+        app.launch()
+        openTab("Planning")
+        XCTAssertTrue(app.buttons["addFirstPlan"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["addFirstBudget"].exists)
+        XCTAssertFalse(app.buttons["editPlans"].exists)
+        XCTAssertFalse(app.buttons["editBudgets"].exists)
+        capture("Empty planning")
+
+        app.buttons["addFirstPlan"].tap()
+        enter("planName", "Rent")
+        enter("planAmount", "500")
+        choose("planReminder", "None")
+        app.buttons["savePlan"].tap()
+        XCTAssertTrue(app.buttons["planRow.Rent"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["addFirstPlan"].exists)
+        app.buttons["addMorePlans"].tap()
+        enter("planName", "Gym")
+        enter("planAmount", "30")
+        choose("planReminder", "None")
+        app.buttons["savePlan"].tap()
+        XCTAssertTrue(app.buttons["planRow.Gym"].waitForExistence(timeout: 5), app.debugDescription)
+
+        app.buttons["editPlans"].tap()
+        XCTAssertTrue(app.buttons["deletePlan.Gym"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["recordPlan.Rent"].exists, "Recording is hidden while editing")
+        XCTAssertFalse(app.buttons["addMorePlans"].exists)
+        XCTAssertFalse(app.buttons["deleteBudget.Food"].exists)
+        capture("Editing planned payments")
+        app.buttons["deletePlan.Gym"].tap()
+        confirm("Delete Planned Payment")
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.buttons["planRow.Gym"])
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(app.buttons["planRow.Rent"].exists)
+        app.buttons["editPlans"].tap()
+        XCTAssertTrue(app.buttons["recordPlan.Rent"].waitForExistence(timeout: 5), app.debugDescription)
+
+        app.buttons["addFirstBudget"].tap()
+        enter("budgetName", "Food")
+        enter("budgetAmount", "100")
+        app.buttons["saveBudget"].tap()
+        XCTAssertTrue(app.buttons["budgetRow.Food"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["addMoreBudgets"].exists)
+        capture("Planning with a plan and a budget")
+        app.buttons["editBudgets"].tap()
+        app.buttons["deleteBudget.Food"].tap()
+        confirm("Delete Budget")
+        XCTAssertTrue(app.buttons["addFirstBudget"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.buttons["editBudgets"].exists, "Editing ends with the last budget")
+    }
+
     func testPlannedPaymentIsRecordedAndCountsTowardABudget() {
         app.launch()
         openTab("Planning")
@@ -298,6 +404,61 @@ final class MoneyFinderUITests: XCTestCase {
         capture("Statistics")
     }
 
+    func testBackupsAreSavedMergedAndDeleted() {
+        app.launchArguments += ["-autoBackupEnabled", "YES"]
+        app.launch()
+        addAccount("Bank", balance: "100")
+        openManualEntry()
+        enter("amountField", "15")
+        app.buttons["saveExpense"].tap()
+
+        // Leaving the app makes the automatic backup that is due.
+        openTab("Settings")
+        app.buttons["settingsBackup"].tap()
+        XCTAssertTrue(app.navigationBars["Backup & Restore"].waitForExistence(timeout: 5), app.debugDescription)
+        capture("Backup and restore")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.wait(for: .runningBackgroundSuspended, timeout: 5))
+        app.activate()
+        let automatic = app.buttons.matching(identifier: "backupFile.automatic").firstMatch
+        for _ in 0..<6 where !automatic.exists { app.swipeUp() }
+        XCTAssertTrue(automatic.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<6 where !app.buttons["backUpOnDevice"].isHittable { app.swipeDown() }
+        app.buttons["backUpOnDevice"].tap()
+        dismissAlert("Backup Saved")
+
+        // Merging brings the deleted transaction back, without a second copy of the account.
+        openTab("Transactions")
+        row(containing: "15.00").tap()
+        reveal(app.buttons["deleteExpense"])
+        app.buttons["deleteExpense"].tap()
+        confirm("Delete Transaction")
+        XCTAssertTrue(app.staticTexts["No Transactions"].waitForExistence(timeout: 5), app.debugDescription)
+        openTab("Settings", title: "Backup & Restore")
+        let manual = app.buttons.matching(identifier: "backupFile.manual").firstMatch
+        reveal(manual)
+        capture("Saved backups")
+        manual.tap()
+        let restore = app.alerts["Restore this backup?"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(restore.buttons["Replace Everything"].exists)
+        capture("Merge or replace")
+        restore.buttons["Merge"].tap()
+        dismissAlert("Backup Merged")
+        openTab("Dashboard")
+        assertLabel(of: app.buttons["accountRow.Bank"], contains: "85.00")
+        XCTAssertEqual(app.buttons.matching(identifier: "accountRow.Bank").count, 1)
+
+        openTab("Settings", title: "Backup & Restore")
+        reveal(manual)
+        manual.swipeLeft()
+        app.buttons["Delete"].tap()
+        app.alerts["Delete this backup?"].buttons["Delete Backup"].tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: manual)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, app.debugDescription)
+        XCTAssertTrue(automatic.exists)
+    }
+
     func testCustomCategoryCanBeAddedWhileEnteringATransaction() {
         app.launch()
         openManualEntry()
@@ -322,11 +483,64 @@ final class MoneyFinderUITests: XCTestCase {
         app.buttons["saveImport"].tap()
         openTab("Transactions")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "visibleSpent", "125,000", "10.00")).firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        assertLabel(of: row(containing: "125,000"), contains: "Has image")
         capture("Separate IDR and USD totals")
         openReceipt(reference: "A")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "already been saved")).firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["saveImport"].isEnabled)
         app.buttons["closeImport"].tap()
+    }
+
+    func testImportedImageIsEditedInReviewAndInTheViewer() {
+        openReceipt(reference: "edit")
+        completeImport()
+        let screenshot = app.buttons["importImage"]
+        reveal(screenshot)
+        assertValue(of: screenshot, is: "Landscape")
+        // Review Import rotates and crops without an Edit step.
+        app.buttons["rotateImportImage"].tap()
+        assertValue(of: screenshot, is: "Portrait")
+        app.buttons["resetImportImage"].tap()
+        assertValue(of: screenshot, is: "Landscape")
+        app.buttons["cropImportImage"].tap()
+        let trailing = field("cropHandle.trailing")
+        XCTAssertTrue(trailing.waitForExistence(timeout: 10), app.debugDescription)
+        // Keep the left 30% of the landscape screenshot, which leaves a portrait image.
+        let width = field("cropArea").frame.width
+        let start = trailing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -width * 0.7, dy: 0)))
+        capture("Cropping an import")
+        app.buttons["doneImageEdit"].tap()
+        XCTAssertTrue(app.navigationBars["Review Import"].waitForExistence(timeout: 5), app.debugDescription)
+        assertValue(of: screenshot, is: "Portrait")
+        app.buttons["saveImport"].tap()
+
+        // The saved transaction keeps the cropped image.
+        openTab("Transactions")
+        row(containing: "125,000").tap()
+        XCTAssertTrue(app.navigationBars["Edit Transaction"].waitForExistence(timeout: 5), app.debugDescription)
+        let attachment = app.buttons["attachmentImage"]
+        reveal(attachment)
+        assertValue(of: attachment, is: "Portrait")
+
+        // The viewer zooms right away; rotating needs Edit.
+        attachment.tap()
+        let viewer = field("imageViewer")
+        XCTAssertTrue(viewer.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(viewer.value as? String, "100%")
+        XCTAssertFalse(app.buttons["rotateImage"].exists)
+        XCTAssertFalse(app.buttons["cropImage"].exists)
+        viewer.pinch(withScale: 3, velocity: 3)
+        let zoomed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "100%"), object: viewer)
+        XCTAssertEqual(XCTWaiter.wait(for: [zoomed], timeout: 5), .completed, app.debugDescription)
+        app.buttons["editImage"].tap()
+        app.buttons["rotateImage"].tap()
+        capture("Editing an attachment")
+        app.buttons["doneImageEdit"].tap()
+        app.buttons["closeImage"].tap()
+        assertValue(of: attachment, is: "Landscape")
+        app.buttons["saveExpense"].tap()
+        XCTAssertTrue(app.navigationBars["Transactions"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
     func testDraftSurvivesRelaunchAndCanBeDiscarded() {
@@ -420,31 +634,6 @@ final class MoneyFinderUITests: XCTestCase {
         capture("Screenshot selected from Photos")
     }
 
-    func testReminderSettingsCanBeEnabledAndDisabled() {
-        app.launch()
-        app.buttons["showSettings"].tap()
-        let labeledToggle = app.switches["dailyReminderToggle"]
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        reveal(labeledToggle)
-        let toggle = labeledToggle.switches.firstMatch.exists ? labeledToggle.switches.firstMatch : labeledToggle
-        let initial = toggle.value as? String
-        if initial == "1" { toggle.tap() }
-        XCTAssertEqual(toggle.value as? String, "0")
-        toggle.tap()
-        allowNotificationsIfAsked()
-        let enabled = NSPredicate(format: "value == %@ AND enabled == true", "1")
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: toggle)], timeout: 10)
-        capture("Reminder state after permission request")
-        XCTAssertEqual(result, .completed, app.debugDescription)
-        capture("Daily reminder enabled")
-        toggle.tap()
-        let disabled = NSPredicate(format: "value == %@ AND enabled == true", "0")
-        expectation(for: disabled, evaluatedWith: toggle)
-        waitForExpectations(timeout: 5)
-        if initial == "1" { toggle.tap() }
-        app.buttons["Done"].tap()
-    }
-
     private func launchReceipt(reference: String, total: String) {
         app.terminate()
         let formatter = DateFormatter()
@@ -505,11 +694,16 @@ final class MoneyFinderUITests: XCTestCase {
         if app.buttons["chooseImportDate"].exists { app.buttons["chooseImportDate"].tap() }
         choose("importCategory", "Transport")
     }
-    private func openTab(_ name: String) {
+    private func dismissAlert(_ title: String) {
+        XCTAssertTrue(app.alerts[title].waitForExistence(timeout: 10), app.debugDescription)
+        app.alerts[title].buttons["OK"].tap()
+    }
+    /// `title` is the open screen's, when the tab isn't at its first screen.
+    private func openTab(_ name: String, title: String? = nil) {
         let tab = app.tabBars.buttons[name]
         XCTAssertTrue(tab.waitForExistence(timeout: 10), app.debugDescription)
         tab.tap()
-        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.navigationBars[title ?? name].waitForExistence(timeout: 5), app.debugDescription)
     }
     private func addAccount(_ name: String, balance: String) {
         let add = app.buttons["addAccount"]
@@ -527,6 +721,11 @@ final class MoneyFinderUITests: XCTestCase {
         let row = rows.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
         return row
+    }
+    private func assertValue(of element: XCUIElement, is value: String) {
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [match], timeout: 5), .completed,
+                       "Expected \(value), found \(String(describing: element.value)). \(app.debugDescription)")
     }
     private func assertLabel(of element: XCUIElement, contains text: String) {
         let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)

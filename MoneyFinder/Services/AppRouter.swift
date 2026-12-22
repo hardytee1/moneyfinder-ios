@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UserNotifications
 
-enum AppTab: Hashable { case dashboard, planning, transactions, statistics }
+enum AppTab: Hashable { case dashboard, planning, transactions, statistics, settings }
 
 /// Opens the transaction form: for a new entry, or for an existing one.
 struct TransactionEditorRequest: Identifiable {
@@ -21,6 +21,7 @@ final class AppRouter {
     var transactionFilter = TransactionFilter()
     var transactionEditor: TransactionEditorRequest?
     var showsPhotoPicker = false
+    var showsCamera = false
 
     func showTransactions(accountID: UUID? = nil) {
         transactionFilter = TransactionFilter()

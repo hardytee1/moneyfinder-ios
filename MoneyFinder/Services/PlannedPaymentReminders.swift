@@ -35,8 +35,8 @@ struct PlannedReminder: Equatable {
 enum PlannedPaymentReminders {
     static let identifierPrefix = "planned-payment."
     static let hour = 9
-    /// iOS keeps 64 pending notifications per app and drops the rest. Leaves room for the daily reminder.
-    static let maximumPending = 60
+    /// iOS keeps 64 pending notifications per app and drops the rest. Planned payments are the only ones.
+    static let maximumPending = 64
     /// Several due dates ahead, so reminders continue if the app isn't opened for a while.
     private static let occurrencesPerPlan = 12
 

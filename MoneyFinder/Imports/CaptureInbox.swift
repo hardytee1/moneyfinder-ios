@@ -22,17 +22,23 @@ enum CapturePresentation {
 }
 
 private struct CaptureHold: ViewModifier {
+    let isActive: Bool
     @State private var id = UUID()
     func body(content: Content) -> some View {
         content
-            .onAppear { CapturePresentation.hold(id) }
+            .onAppear { if isActive { CapturePresentation.hold(id) } }
+            .onChange(of: isActive) { _, active in
+                if active { CapturePresentation.hold(id) } else { CapturePresentation.release(id) }
+            }
             .onDisappear { CapturePresentation.release(id) }
     }
 }
 
 extension View {
     /// Apply to the content of every sheet. iOS can't show a capture review on top of one it doesn't know about.
-    func holdsIncomingCaptures() -> some View { modifier(CaptureHold()) }
+    /// For a system sheet whose content isn't ours, such as the file picker, apply it to the presenting view
+    /// and pass whether the sheet is open.
+    func holdsIncomingCaptures(while isActive: Bool = true) -> some View { modifier(CaptureHold(isActive: isActive)) }
 }
 
 /// Pending screenshot drafts, and the one under review. Owned by `RootView`, so captures open from any tab.
@@ -71,10 +77,22 @@ final class CaptureInbox {
     }
 
     func importPhoto(_ item: PhotosPickerItem) async {
+        await importImage {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw ImportError.invalidImage }
+            return data
+        }
+    }
+
+    /// A camera photo is a manual import, like one from Photos: it's always reviewed before it's saved.
+    func importCameraPhoto(_ data: Data) async {
+        await importImage { data }
+    }
+
+    private func importImage(_ load: () async throws -> Data) async {
         isImporting = true
         defer { isImporting = false }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { throw ImportError.invalidImage }
+            let data = try await load()
             let id = try await ImportStore.shared.receive(data)
             await reload()
             presentedDraft = pendingDrafts.first { $0.id == id }

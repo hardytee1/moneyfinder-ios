@@ -15,10 +15,11 @@ struct CloudScreenshotFields: Decodable, ScreenshotFieldValues {
     var currency: String
     var merchant: String
     var dateText: String
+    var timeText: String
     var category: String
     var isPurchase: Bool
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case amount, normalizedAmount, currency, merchant, dateText, category, isPurchase }
+    enum CodingKeys: String, CodingKey, CaseIterable { case amount, normalizedAmount, currency, merchant, dateText, timeText, category, isPurchase }
 
     /// Servers without strict schemas can omit fields or change their types. Anything unusable becomes empty.
     init(from decoder: Decoder) throws {
@@ -34,6 +35,7 @@ struct CloudScreenshotFields: Decodable, ScreenshotFieldValues {
         currency = text(.currency)
         merchant = text(.merchant)
         dateText = text(.dateText)
+        timeText = text(.timeText)
         category = text(.category).lowercased()
         isPurchase = (try? c.decode(Bool.self, forKey: .isPurchase)) ?? false
     }
@@ -52,6 +54,7 @@ struct CloudScreenshotFields: Decodable, ScreenshotFieldValues {
                 "currency": text(ScreenshotFieldGuide.currency),
                 "merchant": text(ScreenshotFieldGuide.merchant),
                 "dateText": text(ScreenshotFieldGuide.dateText),
+                "timeText": text(ScreenshotFieldGuide.timeText),
                 "category": category,
                 "isPurchase": ["type": "boolean", "description": ScreenshotFieldGuide.isPurchase]
             ] as [String: Any]

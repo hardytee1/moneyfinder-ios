@@ -6,10 +6,7 @@ struct ExpenseRow: View {
 
     private var category: CategoryInfo { directory.categories.info(for: expense.categoryRawValue) }
 
-    private var title: String {
-        guard expense.kind == .transfer else { return category.title }
-        return "Transfer"
-    }
+    private var title: String { directory.title(for: expense) }
 
     private var amount: String {
         let value = CurrencyAmount.formatted(minorUnits: expense.amountMinorUnits, profile: expense.profile)

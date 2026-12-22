@@ -10,6 +10,7 @@ struct ImportInboxView: View {
     @State private var error: String?
     @State private var isLoading = false
     @State private var showsSetup = false
+    @State private var showsCamera = false
 
     var body: some View {
         List {
@@ -18,9 +19,13 @@ struct ImportInboxView: View {
                 PhotosPicker(selection: $photo, matching: .images) {
                     Label("Import Screenshot", systemImage: "photo.badge.plus")
                 }.disabled(isLoading)
+                if CameraPhoto.isAvailable {
+                    Button { showsCamera = true } label: { Label("Take Photo", systemImage: "camera") }
+                        .disabled(isLoading)
+                }
                 if isLoading { ProgressView("Importing…") }
             } footer: {
-                Text("Screenshots become drafts. Spending totals change only after you review and save.")
+                Text("Screenshots and photos become drafts. Spending totals change only after you review and save.")
             }
             Section("Pending review") {
                 if drafts.isEmpty { Text("No screenshots waiting for review.").foregroundStyle(.secondary) }
@@ -44,19 +49,27 @@ struct ImportInboxView: View {
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {
-                isLoading = true
-                defer { isLoading = false; photo = nil }
-                do {
+                defer { photo = nil }
+                await importImage {
                     guard let data = try await item.loadTransferable(type: Data.self) else { throw ImportError.invalidImage }
-                    let id = try await ImportStore.shared.receive(data)
-                    await reload()
-                    selected = drafts.first { $0.id == id }
-                } catch { self.error = error.localizedDescription }
+                    return data
+                }
             }
         }
+        .cameraImport(isPresented: $showsCamera) { data in await importImage { data } }
         .sheet(item: $selected, onDismiss: { Task { await reload() } }) { draft in
             ImportReviewView(draft: draft)
         }
+    }
+
+    private func importImage(_ load: () async throws -> Data) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let id = try await ImportStore.shared.receive(try await load())
+            await reload()
+            selected = drafts.first { $0.id == id }
+        } catch { self.error = error.localizedDescription }
     }
 
     private func reload() async {

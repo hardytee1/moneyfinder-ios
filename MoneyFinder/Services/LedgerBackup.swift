@@ -1,7 +1,17 @@
 import Foundation
 import SwiftData
-import SwiftUI
-import UniformTypeIdentifiers
+
+enum RestoreMode {
+    /// Adds what isn't in the ledger yet and leaves everything else as it is.
+    case merge
+    /// Makes the ledger match the backup, deleting whatever the backup doesn't have.
+    case replace
+}
+
+struct RestoreSummary: Equatable {
+    var added = 0
+    var skipped = 0
+}
 
 /// The whole ledger as one JSON file. Screenshots awaiting review and AI service keys aren't included.
 struct LedgerBackup: Codable, Equatable {
@@ -87,6 +97,10 @@ struct LedgerBackup: Codable, Equatable {
     var budgets: [BudgetRecord]
     var categories: [CategoryRecord]
 
+    var hasData: Bool {
+        !(transactions.isEmpty && accounts.isEmpty && plannedPayments.isEmpty && budgets.isEmpty && categories.isEmpty)
+    }
+
     var summary: String {
         func count(_ value: Int, _ one: String, _ many: String) -> String { "\(value) \(value == 1 ? one : many)" }
         return [
@@ -130,7 +144,7 @@ extension LedgerBackup {
         guard var backup = try? decoder.decode(LedgerBackup.self, from: data), backup.isValid else {
             throw BackupError.unreadable
         }
-        backup.removeBrokenAccountLinks()
+        backup.removeBrokenAccountLinks(keeping: backup.accountProfiles)
         return backup
     }
 
@@ -155,10 +169,13 @@ extension LedgerBackup {
             }
     }
 
-    private mutating func removeBrokenAccountLinks() {
-        let profiles = Dictionary(uniqueKeysWithValues: accounts.map {
+    private var accountProfiles: [UUID: CurrencyProfile] {
+        Dictionary(uniqueKeysWithValues: accounts.map {
             ($0.id, CurrencyProfile(code: $0.currencyCode, fractionDigits: $0.currencyFractionDigits))
         })
+    }
+
+    private mutating func removeBrokenAccountLinks(keeping profiles: [UUID: CurrencyProfile]) {
         for index in transactions.indices {
             let entry = transactions[index]
             let profile = CurrencyProfile(code: entry.currencyCode, fractionDigits: entry.currencyFractionDigits)
@@ -176,7 +193,7 @@ extension LedgerBackup {
 // MARK: - Ledger
 
 extension LedgerBackup {
-    @MainActor
+    /// Call on the queue the context belongs to.
     init(of context: ModelContext, now: Date = .now, currency: CurrencyProfile = AppCurrency.current()) throws {
         createdAt = now
         appCurrencyCode = currency.code
@@ -213,12 +230,51 @@ extension LedgerBackup {
         }
     }
 
-    /// Replaces the ledger with this backup in one save; on failure nothing changes.
+    /// Merges this backup into the ledger, or replaces the ledger with it, in one save; on failure nothing changes.
+    @MainActor
+    @discardableResult
+    func restore(
+        in context: ModelContext, mode: RestoreMode, defaults: UserDefaults = .standard
+    ) throws -> RestoreSummary {
+        let wasEmpty = try context.fetchCount(FetchDescriptor<Account>()) == 0
+            && context.fetchCount(FetchDescriptor<Expense>()) == 0
+        let source = mode == .merge ? try adjustedForMerging(into: context) : self
+        var summary = RestoreSummary(skipped: transactions.count - source.transactions.count)
+        try source.write(to: context, mode: mode, summary: &summary)
+        // A merge keeps the app's currency, unless this is a new iPhone with nothing on it yet.
+        if mode == .replace || wasEmpty {
+            AppCurrency.set(.init(code: appCurrencyCode, fractionDigits: appCurrencyFractionDigits), defaults: defaults)
+        }
+        return summary
+    }
+
+    /// Fits the records a merge adds to the ledger they join.
+    @MainActor
+    private func adjustedForMerging(into context: ModelContext) throws -> LedgerBackup {
+        var result = self
+        let currentAccounts = try context.fetch(FetchDescriptor<Account>())
+        let currentProfiles = Dictionary(currentAccounts.map { ($0.id, $0.profile) }, uniquingKeysWith: { first, _ in first })
+        // New accounts go last, so new entries and captures keep going to the same account as before.
+        var sortOrder = (currentAccounts.map(\.sortOrder).max() ?? -1) + 1
+        for index in result.accounts.indices where currentProfiles[result.accounts[index].id] == nil {
+            result.accounts[index].sortOrder = sortOrder
+            sortOrder += 1
+        }
+        // A screenshot imported again since the backup is the same transaction under another ID.
+        let entries = try context.fetch(FetchDescriptor<Expense>())
+        let ids = Set(entries.map(\.id))
+        let fingerprints = Set(entries.map(\.importFingerprint)).subtracting([""])
+        result.transactions.removeAll { !ids.contains($0.id) && fingerprints.contains($0.importFingerprint) }
+        // An account can change currency while it has no transactions. Entries in the old currency don't belong in it.
+        result.removeBrokenAccountLinks(keeping: accountProfiles.filter { (currentProfiles[$0.key] ?? $0.value) == $0.value })
+        return result
+    }
+
     /// Records with the same ID are updated in place, because deleting and inserting one ID in a single save conflicts.
     @MainActor
-    func restore(in context: ModelContext, defaults: UserDefaults = .standard) throws {
+    private func write(to context: ModelContext, mode: RestoreMode, summary: inout RestoreSummary) throws {
         do {
-            try replace(accounts, in: context, id: \.id, modelID: \Account.id) {
+            try apply(accounts, in: context, mode: mode, summary: &summary, id: \.id, modelID: \Account.id) {
                 Account(id: $0.id, name: $0.name, profile: .init(code: $0.currencyCode, fractionDigits: $0.currencyFractionDigits))
             } update: { model, record in
                 model.name = record.name
@@ -231,7 +287,7 @@ extension LedgerBackup {
                 model.isArchived = record.isArchived
                 model.createdAt = record.createdAt
             }
-            try replace(categories, in: context, id: \.id, modelID: \CustomCategory.id) {
+            try apply(categories, in: context, mode: mode, summary: &summary, id: \.id, modelID: \CustomCategory.id) {
                 CustomCategory(id: $0.id, name: $0.name)
             } update: { model, record in
                 model.name = record.name
@@ -240,7 +296,7 @@ extension LedgerBackup {
                 model.isArchived = record.isArchived
                 model.createdAt = record.createdAt
             }
-            try replace(budgets, in: context, id: \.id, modelID: \Budget.id) {
+            try apply(budgets, in: context, mode: mode, summary: &summary, id: \.id, modelID: \Budget.id) {
                 Budget(id: $0.id, name: $0.name, amountMinorUnits: $0.amountMinorUnits,
                        profile: .init(code: $0.currencyCode, fractionDigits: $0.currencyFractionDigits))
             } update: { model, record in
@@ -252,7 +308,7 @@ extension LedgerBackup {
                 model.categories = Set(record.categories)
                 model.createdAt = record.createdAt
             }
-            try replace(plannedPayments, in: context, id: \.id, modelID: \PlannedPayment.id) {
+            try apply(plannedPayments, in: context, mode: mode, summary: &summary, id: \.id, modelID: \PlannedPayment.id) {
                 PlannedPayment(id: $0.id, name: $0.name, amountMinorUnits: $0.amountMinorUnits,
                                profile: .init(code: $0.currencyCode, fractionDigits: $0.currencyFractionDigits),
                                dueAt: $0.nextDueAt)
@@ -271,7 +327,7 @@ extension LedgerBackup {
                 model.reminderLeadDays = record.reminderLeadDays
                 model.createdAt = record.createdAt
             }
-            try replace(transactions, in: context, id: \.id, modelID: \Expense.id) {
+            try apply(transactions, in: context, mode: mode, summary: &summary, id: \.id, modelID: \Expense.id) {
                 Expense(id: $0.id, amountMinorUnits: $0.amountMinorUnits, currencyCode: $0.currencyCode,
                         currencyFractionDigits: $0.currencyFractionDigits)
             } update: { model, record in
@@ -295,12 +351,12 @@ extension LedgerBackup {
             context.rollback()
             throw error
         }
-        AppCurrency.set(.init(code: appCurrencyCode, fractionDigits: appCurrencyFractionDigits), defaults: defaults)
     }
 
     @MainActor
-    private func replace<Record, Model: PersistentModel>(
-        _ records: [Record], in context: ModelContext, id: KeyPath<Record, UUID>, modelID: KeyPath<Model, UUID>,
+    private func apply<Record, Model: PersistentModel>(
+        _ records: [Record], in context: ModelContext, mode: RestoreMode, summary: inout RestoreSummary,
+        id: KeyPath<Record, UUID>, modelID: KeyPath<Model, UUID>,
         create: (Record) -> Model, update: (Model, Record) -> Void
     ) throws {
         var existing = Dictionary(
@@ -308,14 +364,15 @@ extension LedgerBackup {
             uniquingKeysWith: { first, _ in first })
         for record in records {
             if let model = existing.removeValue(forKey: record[keyPath: id]) {
-                update(model, record)
+                if mode == .replace { update(model, record) } else { summary.skipped += 1 }
             } else {
                 let model = create(record)
                 context.insert(model)
                 update(model, record)
+                summary.added += 1
             }
         }
-        existing.values.forEach(context.delete)
+        if mode == .replace { existing.values.forEach(context.delete) }
     }
 }
 
@@ -334,13 +391,4 @@ extension Expense {
             attachment = ExpenseAttachment(imageData: data)
         }
     }
-}
-
-struct BackupFile: FileDocument {
-    static let readableContentTypes: [UTType] = [.json]
-    let data: Data
-
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { .init(regularFileWithContents: data) }
 }

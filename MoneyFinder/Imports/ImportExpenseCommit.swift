@@ -20,6 +20,7 @@ enum ImportExpenseCommit {
               let profile = ImportValidation.profile(draft.currencyCode),
               let amount = try? CurrencyAmount.parseMinorUnits(draft.amount, profile: profile),
               let date = draft.date, date <= SpendingDate.canonicalDate(from: now, calendar: calendar),
+              (0..<1440).contains(draft.minuteOfDay ?? 0),
               ExpenseCategory(rawValue: draft.category) != nil else { throw CommitError.invalidFields }
         let fingerprint = draft.fingerprint
         let exact = FetchDescriptor<Expense>(predicate: #Predicate { $0.importFingerprint == fingerprint })
@@ -29,17 +30,19 @@ enum ImportExpenseCommit {
             $0.amountMinorUnits == amount && $0.currencyCode == code && $0.occurredAt == date
         })
         if (!allowSimilar || automatic), try context.fetchCount(similar) > 0 { throw CommitError.similarExpense }
+        // Every imported entry keeps its screenshot, as the user rotated and cropped it, reduced and without
+        // metadata like any other attachment.
+        guard let screenshot = draft.imageData,
+              let attachment = try? AttachmentImage.prepared(screenshot, edit: draft.imageEdit) else { throw CommitError.screenshotUnavailable }
         let expense = Expense(amountMinorUnits: amount, currencyCode: profile.code,
                               currencyFractionDigits: profile.fractionDigits, occurredAt: date)
         expense.categoryRawValue = draft.category
         expense.note = draft.merchant
         expense.importFingerprint = fingerprint
-        // A Back Tap capture is taken right after paying, so on the same day its time is the payment's time.
-        if draft.source == .capture, SpendingDate.canonicalDate(from: draft.createdAt, calendar: calendar) == date {
-            expense.minuteOfDay = SpendingDate.minuteOfDay(from: draft.createdAt, calendar: calendar)
-        }
+        expense.minuteOfDay = draft.minuteOfDay
         expense.accountID = account(for: draft, in: try context.fetch(FetchDescriptor<Account>()))?.id
         context.insert(expense)
+        expense.setAttachment(attachment)
         do { try context.save() }
         catch { context.rollback(); throw error }
         return expense
@@ -56,12 +59,13 @@ enum ImportExpenseCommit {
     }
 
     enum CommitError: LocalizedError {
-        case invalidFields, alreadySaved, similarExpense
+        case invalidFields, alreadySaved, similarExpense, screenshotUnavailable
         var errorDescription: String? {
             switch self {
             case .invalidFields: "Check the amount, currency, date, and category."
             case .alreadySaved: "This screenshot has already been saved. Close to remove the draft."
             case .similarExpense: "A similar expense exists. Confirm that this is a separate purchase."
+            case .screenshotUnavailable: "The screenshot couldn’t be kept with this expense. Discard this draft and import it again."
             }
         }
     }

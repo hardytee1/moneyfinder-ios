@@ -100,6 +100,11 @@ struct LedgerDirectory: Equatable {
     }
 
     func accountName(_ id: UUID?) -> String? { id.flatMap { accounts[$0]?.name } }
+
+    /// What a transaction is called in lists. Transfers have no category.
+    func title(for entry: Expense) -> String {
+        entry.kind == .transfer ? entry.kind.title : categories.info(for: entry.categoryRawValue).title
+    }
 }
 
 private struct LedgerDirectoryKey: EnvironmentKey {

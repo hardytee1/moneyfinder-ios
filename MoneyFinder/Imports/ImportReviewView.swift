@@ -34,12 +34,19 @@ struct ImportReviewView: View {
         }
     }
     private var autoSaveEligible: Bool { ImportExpenseCommit.automaticallyEligible(draft) && !alreadySaved && !similar }
+    /// The draft's time on its own day, for the picker. Only the hour and minute are kept.
+    private var timeSelection: Binding<Date> {
+        Binding(get: { SpendingDate.pickerDate(from: draft.date ?? SpendingDate.canonicalDate(from: draft.createdAt), minuteOfDay: draft.minuteOfDay) },
+                set: { draft.minuteOfDay = SpendingDate.minuteOfDay(from: $0) })
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                if let data = draft.imageData, let image = UIImage(data: data) {
-                    Section { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260).accessibilityLabel("Imported screenshot") }
+                if let data = draft.imageData {
+                    ImportScreenshotSection(data: data, edit: $draft.imageEdit,
+                                            canEdit: !processing && !saving && !alreadySaved,
+                                            canOpen: !processing && !saving)
                 }
                 Section {
                     if processing {
@@ -66,10 +73,27 @@ struct ImportReviewView: View {
                     .accessibilityIdentifier("importCurrency")
                     TextField("Merchant (optional)", text: $draft.merchant).accessibilityIdentifier("importMerchant").focused($focusedField, equals: .merchant).submitLabel(.done).onSubmit { focusedField = nil }
                     if draft.date == nil {
-                        Button("Choose transaction date") { draft.date = SpendingDate.canonicalDate(from: .now) }.accessibilityIdentifier("chooseImportDate")
+                        Button("Choose transaction date") {
+                            draft.date = SpendingDate.canonicalDate(from: .now)
+                            draft.fillCaptureTimeIfNeeded()
+                        }.accessibilityIdentifier("chooseImportDate")
                         Text("No unambiguous transaction date found. Choose the date shown in the screenshot.").font(.caption)
                     } else {
                         DatePicker("Transaction date", selection: Binding(get: { SpendingDate.pickerDate(from: draft.date ?? .now) }, set: { draft.date = SpendingDate.canonicalDate(from: $0) }), in: ...SpendingDate.endOfToday(), displayedComponents: .date)
+                    }
+                    if draft.minuteOfDay == nil {
+                        Button("Add Time", systemImage: "clock") { draft.minuteOfDay = SpendingDate.minuteOfDay(from: draft.createdAt) }
+                            .accessibilityIdentifier("addImportTime")
+                    } else {
+                        HStack {
+                            DatePicker("Time", selection: timeSelection, displayedComponents: .hourAndMinute)
+                                .accessibilityIdentifier("importTime")
+                            Button("Remove Time", systemImage: "xmark.circle.fill") { draft.minuteOfDay = nil }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("removeImportTime")
+                        }
                     }
                     Picker("Category", selection: $draft.category) {
                         ForEach(ExpenseCategory.allCases) { Text($0.title).tag($0.rawValue) }
@@ -184,6 +208,8 @@ struct ImportReviewView: View {
               !similar || duplicateAcknowledged else { return }
         saving = true
         defer { saving = false }
+        // The commit keeps the screenshot with the expense; without it the commit explains what to do.
+        if draft.imageData == nil { draft.imageData = try? await ImportStore.shared.image(draft.id) }
         do { try ImportExpenseCommit.save(draft, in: context, allowSimilar: duplicateAcknowledged) }
         catch { self.error = error.localizedDescription; return }
         do { try await ImportStore.shared.remove(draft.id); dismiss() }
@@ -224,6 +250,68 @@ struct ImportReviewView: View {
         } catch {
             context.rollback()
             self.error = "The saved entry could not be undone. It remains in Transactions."
+        }
+    }
+}
+
+/// The screenshot under review. Rotating and cropping change only the image kept with the transaction:
+/// extraction and duplicate checks always use the screenshot as it arrived.
+private struct ImportScreenshotSection: View {
+    let data: Data
+    @Binding var edit: ImageEdit
+    /// Off while extraction or a save could overwrite the draft, and once the screenshot is saved.
+    let canEdit: Bool
+    /// Off while extraction runs, so an automatic save's confirmation never lands under the viewer.
+    let canOpen: Bool
+    @State private var preview: UIImage?
+    @State private var viewer: ViewerRequest?
+
+    private struct ViewerRequest: Identifiable {
+        let id = UUID()
+        let startsCropping: Bool
+    }
+
+    var body: some View {
+        Section {
+            Button { viewer = ViewerRequest(startsCropping: false) } label: {
+                Group {
+                    if let preview {
+                        Image(uiImage: preview).resizable().scaledToFit()
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: 260)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canOpen)
+            .accessibilityLabel("Imported screenshot")
+            .accessibilityValue(preview?.shapeDescription ?? "")
+            .accessibilityHint(canEdit ? "Opens the screenshot to zoom, rotate or crop it" : "Opens the screenshot to zoom")
+            .accessibilityIdentifier("importImage")
+            // On this row, not the section: a list applies a section's modifiers to every row in it.
+            .task(id: ImageRendering(data: data, edit: edit)) {
+                if let rendered = await AttachmentImage.renderedImage(data, edit: edit, maxPixelSize: 1200) { preview = rendered }
+            }
+            .sheet(item: $viewer) { request in
+                ImageViewer(source: data, edit: $edit, tools: canEdit ? .immediate : .none, startsCropping: request.startsCropping)
+            }
+            HStack {
+                Button("Rotate Left", systemImage: "rotate.left") { edit.rotateLeft() }
+                    .accessibilityIdentifier("rotateImportImage")
+                Spacer()
+                Button("Crop", systemImage: "crop") { viewer = ViewerRequest(startsCropping: true) }
+                    .accessibilityIdentifier("cropImportImage")
+                if !edit.isIdentity {
+                    Spacer()
+                    Button("Reset") { edit = ImageEdit() }
+                        .accessibilityIdentifier("resetImportImage")
+                }
+            }
+            .buttonStyle(.borderless)
+            .disabled(!canEdit)
+        } footer: {
+            Text("Rotating and cropping change only the image saved with the transaction. The details are read from the whole screenshot.")
         }
     }
 }

@@ -11,6 +11,10 @@ struct PlanningView: View {
     @State private var planEditor: PlanEditorRequest?
     @State private var budgetEditor: BudgetEditorRequest?
     @State private var recording: PlannedPayment?
+    @State private var editsPlans = false
+    @State private var editsBudgets = false
+    @State private var deletingPlan: PlannedPayment?
+    @State private var deletingBudget: Budget?
     @State private var saveFailed = false
 
     private struct PlanEditorRequest: Identifiable {
@@ -72,6 +76,29 @@ struct PlanningView: View {
         } message: { plan in
             Text("\(CurrencyAmount.formatted(minorUnits: plan.amountMinorUnits, profile: plan.profile)) is added to your transactions. Skipping adds nothing.")
         }
+        .confirmationDialog(
+            deletingPlan.map { "Delete \($0.name)?" } ?? "",
+            isPresented: Binding(get: { deletingPlan != nil }, set: { if !$0 { deletingPlan = nil } }),
+            titleVisibility: .visible, presenting: deletingPlan
+        ) { plan in
+            Button("Delete Planned Payment", role: .destructive) { delete(plan) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Transactions you already recorded stay in your history.")
+        }
+        .confirmationDialog(
+            deletingBudget.map { "Delete \($0.name)?" } ?? "",
+            isPresented: Binding(get: { deletingBudget != nil }, set: { if !$0 { deletingBudget = nil } }),
+            titleVisibility: .visible, presenting: deletingBudget
+        ) { budget in
+            Button("Delete Budget", role: .destructive) { delete(budget) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Your transactions aren’t affected.")
+        }
+        // Leaves editing once the last item is gone, so the next one added isn't shown in edit mode.
+        .onChange(of: plans.isEmpty) { _, empty in if empty { editsPlans = false } }
+        .onChange(of: budgets.isEmpty) { _, empty in if empty { editsBudgets = false } }
         .alert("Couldn’t Save", isPresented: $saveFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -82,25 +109,39 @@ struct PlanningView: View {
     private func plansSection(today: Date) -> some View {
         Section {
             if plans.isEmpty {
-                Text("Add subscriptions, bills and expected income to see them before they’re due.")
-                    .foregroundStyle(.secondary)
+                EmptyPlanningRow(
+                    message: "Add subscriptions, bills and expected income to see them before they’re due.",
+                    title: "Add Planned Payment", identifier: "addFirstPlan"
+                ) { planEditor = .init() }
             }
             ForEach(plans) { plan in
                 HStack(spacing: 8) {
+                    if editsPlans {
+                        DeleteRowButton(name: plan.name, identifier: "deletePlan.\(plan.name)") { deletingPlan = plan }
+                    }
                     Button { planEditor = .init(plan: plan) } label: { PlannedPaymentRow(plan: plan, today: today) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("planRow.\(plan.name)")
                         .accessibilityHint("Edits this planned payment")
-                    Button { recording = plan } label: {
-                        Image(systemName: "checkmark.circle").font(.title2).frame(width: 44, height: 44)
+                    if !editsPlans {
+                        Button { recording = plan } label: {
+                            Image(systemName: "checkmark.circle").font(.title2).frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Record \(plan.name)")
+                        .accessibilityIdentifier("recordPlan.\(plan.name)")
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Record \(plan.name)")
-                    .accessibilityIdentifier("recordPlan.\(plan.name)")
+                }
+            }
+            if !plans.isEmpty, !editsPlans {
+                AddMoreButton(accessibilityLabel: "Add More Planned Payments", identifier: "addMorePlans") {
+                    planEditor = .init()
                 }
             }
         } header: {
-            Text("Upcoming")
+            SectionEditHeader(
+                title: "Upcoming", items: "Planned Payments", showsEdit: !plans.isEmpty,
+                isEditing: $editsPlans, identifier: "editPlans")
         } footer: {
             let totals = outlook(today: today)
             if !totals.isEmpty {
@@ -111,19 +152,38 @@ struct PlanningView: View {
     }
 
     private func budgetsSection(today: Date) -> some View {
-        Section("Budgets") {
+        Section {
             if budgets.isEmpty {
-                Text("Set a spending limit for a category, or for everything.").foregroundStyle(.secondary)
+                EmptyPlanningRow(
+                    message: "Set a spending limit for a category, or for everything.",
+                    title: "Add Budget", identifier: "addFirstBudget"
+                ) { budgetEditor = .init() }
             }
             ForEach(budgets) { budget in
-                Button { budgetEditor = .init(budget: budget) } label: {
-                    BudgetRow(budget: budget, progress: BudgetCalculator.progress(
-                        of: budget, transactions: expenses, today: today))
+                HStack(spacing: 8) {
+                    if editsBudgets {
+                        DeleteRowButton(name: budget.name, identifier: "deleteBudget.\(budget.name)") {
+                            deletingBudget = budget
+                        }
+                    }
+                    Button { budgetEditor = .init(budget: budget) } label: {
+                        BudgetRow(budget: budget, progress: BudgetCalculator.progress(
+                            of: budget, transactions: expenses, today: today))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("budgetRow.\(budget.name)")
+                    .accessibilityHint("Edits this budget")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("budgetRow.\(budget.name)")
-                .accessibilityHint("Edits this budget")
             }
+            if !budgets.isEmpty, !editsBudgets {
+                AddMoreButton(accessibilityLabel: "Add More Budgets", identifier: "addMoreBudgets") {
+                    budgetEditor = .init()
+                }
+            }
+        } header: {
+            SectionEditHeader(
+                title: "Budgets", items: "Budgets", showsEdit: !budgets.isEmpty,
+                isEditing: $editsBudgets, identifier: "editBudgets")
         }
     }
 
@@ -147,6 +207,99 @@ struct PlanningView: View {
     private func skip(_ plan: PlannedPayment) {
         do { try PlannedPaymentLedger.skip(plan, in: modelContext) }
         catch { saveFailed = true }
+    }
+
+    /// Reminders for a deleted plan are removed when `RootView` sees the plans change.
+    private func delete(_ model: some PersistentModel) {
+        modelContext.delete(model)
+        do { try modelContext.save() }
+        catch {
+            modelContext.rollback()
+            saveFailed = true
+        }
+    }
+}
+
+/// An empty section's explanation and the button that adds its first item.
+private struct EmptyPlanningRow: View {
+    let message: String
+    let title: String
+    let identifier: String
+    let perform: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(message).foregroundStyle(.secondary)
+            Button(title, action: perform)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(identifier)
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+private struct AddMoreButton: View {
+    let accessibilityLabel: String
+    let identifier: String
+    let perform: () -> Void
+
+    var body: some View {
+        Button(action: perform) { Label("Add More", systemImage: "plus.circle") }
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A section title with Edit and Done for that section only, so plans and budgets are edited separately.
+private struct SectionEditHeader: View {
+    let title: String
+    let items: String
+    let showsEdit: Bool
+    @Binding var isEditing: Bool
+    let identifier: String
+
+    var body: some View {
+        // At large text sizes the button moves under the title instead of crowding it.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                Spacer(minLength: 16)
+                editButton
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                editButton
+            }
+        }
+    }
+
+    @ViewBuilder private var editButton: some View {
+        if showsEdit {
+            Button(isEditing ? "Done" : "Edit") { withAnimation { isEditing.toggle() } }
+                .fontWeight(isEditing ? .semibold : .regular)
+                .textCase(nil)
+                .accessibilityLabel(isEditing ? "Done Editing \(items)" : "Edit \(items)")
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+private struct DeleteRowButton: View {
+    let name: String
+    let identifier: String
+    let perform: () -> Void
+
+    var body: some View {
+        Button(action: perform) {
+            Image(systemName: "minus.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.white, .red)
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Delete \(name)")
+        .accessibilityIdentifier(identifier)
+        .transition(.move(edge: .leading).combined(with: .opacity))
     }
 }
 

@@ -9,6 +9,7 @@ enum ScreenshotFieldGuide {
     static let currency = "ISO currency code visible or strongly supported by the image context: IDR, USD, EUR, GBP, SGD, AUD, JPY; empty if unclear"
     static let merchant = "Exact merchant name copied from input; empty if unclear"
     static let dateText = "Transaction date normalized to yyyy-MM-dd, omitting time. Empty if absent or ambiguous; never substitute today."
+    static let timeText = "Transaction time of day from the document, normalized to 24-hour HH:mm. Empty if no time is shown or it is ambiguous; never substitute the current time."
     static let category = "One of uncategorized, food, groceries, transport, shopping, bills, entertainment, health, other"
     static let isPurchase = "True for a completed outgoing expense, including bank transfers paying for goods or services. False for unpaid receipts, pending, failed, refund, income, or unclear transactions. Extract visible fields even when false."
 }
@@ -20,6 +21,7 @@ protocol ScreenshotFieldValues {
     var currency: String { get }
     var merchant: String { get }
     var dateText: String { get }
+    var timeText: String { get }
     var category: String { get }
     var isPurchase: Bool { get }
 }
@@ -37,6 +39,8 @@ struct ScreenshotFields: ScreenshotFieldValues {
     var merchant: String
     @Guide(description: ScreenshotFieldGuide.dateText)
     var dateText: String
+    @Guide(description: ScreenshotFieldGuide.timeText)
+    var timeText: String
     @Guide(description: ScreenshotFieldGuide.category)
     var category: String
     @Guide(description: ScreenshotFieldGuide.isPurchase)
@@ -64,7 +68,9 @@ enum ScreenshotExtraction {
         Transfers can pay for expenses: use their remarks and beneficiary context, not just the word transfer.
         Extract visible fields even for unpaid or uncertain transactions; flag those with isPurchase=false.
         For non-financial screenshots leave all transaction fields empty and category uncategorized.
-        Copy amount and merchant from the source. Normalize dateText to yyyy-MM-dd from the document date, excluding the time. Leave ambiguous dates empty; never substitute today. normalizedAmount is the numeric interpretation.
+        Copy amount and merchant from the source. Normalize dateText to yyyy-MM-dd from the document date, excluding the time. Leave ambiguous dates empty; never substitute today.
+        Put the transaction's time of day in timeText as 24-hour HH:mm. Leave it empty when no time is shown; never substitute the current time.
+        normalizedAmount is the numeric interpretation.
         """
 
     static func extract(_ original: ImportDraft) async throws -> ImportDraft {
@@ -208,6 +214,8 @@ enum ScreenshotExtraction {
         }
         if draft.merchant.isEmpty { draft.merchant = result.merchant }
         if draft.date == nil { draft.date = ImportValidation.date(result.dateText) }
+        if draft.minuteOfDay == nil { draft.minuteOfDay = ImportValidation.minuteOfDay(result.timeText) }
+        draft.fillCaptureTimeIfNeeded()
         if draft.category == "uncategorized", ExpenseCategory(rawValue: result.category) != nil {
             draft.category = result.category
         }
