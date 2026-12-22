@@ -6,7 +6,7 @@ final class ExpensePersistenceTests: XCTestCase {
     @MainActor
     func testSimplifiedExpenseDefaultsAndEditsPersistInMemory() throws {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: Expense.self, configurations: configuration)
+        let container = try LedgerStore.makeContainer(configuration)
         let context = container.mainContext
 
         let originalDate = try XCTUnwrap(
@@ -49,7 +49,7 @@ final class ExpensePersistenceTests: XCTestCase {
     @MainActor
     func testLegacyTimestampIsCanonicalizedOnlyOnce() throws {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: Expense.self, configurations: configuration)
+        let container = try LedgerStore.makeContainer(configuration)
         let context = container.mainContext
         var eastCalendar = Calendar(identifier: .gregorian)
         eastCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Makassar"))

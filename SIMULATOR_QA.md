@@ -138,3 +138,108 @@ Use the physical-device command in README.md. UI-test expense/draft storage and 
 Limits: no bank-notification ingestion/detection is implemented; Settings offers honest optional Notification/Wallet setup guidance. Back Tap assignment remains manual. The UI fixtures invoke the real App Intent, but do not prove the physical gesture, first-use Shortcut execution permissions, lock-screen delivery, or all background conditions. New setup/automatic flows have not been separately verified on iOS 17/18/26 or at maximum Dynamic Type. Model suggestions can be wrong. The original daily reminder is still optional; it does not detect transactions.
 
 Final candidate verification after the currency/fingerprint guards, normalized-date prompt, and presentation guards: all 30 import checks plus onboarding verification and automatic Edit passed on the physical phone. The live image cases now also assert normalized transaction dates. The broader 70-unit/3-UI pass and separate manual/recovery UI passes above remain the supporting baseline; the entire unit/UI suite was not rerun after those focused final changes. A device lock paused the final run; it resumed successfully after the user unlocked the phone.
+
+## AI services fallback — 17 December 2026
+
+Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2, with Apple Intelligence simulated as unsupported (`-SimulateNoAppleIntelligence YES`). Full run: 98 passed, 1 skipped, 1 failed. The Release build also succeeded.
+
+- **Unit (15 new):** request format for Claude, OpenAI, Gemini and custom servers; keys in headers only; service order; one OCR-only request after a rejected image; no repeat after a rate limit; no next request after stopping; failure text that never repeats the server's message; the same amount and eligibility checks as on-device output; Keychain storage and reload.
+- **UI (2 new):** adding and checking a custom server in Settings, then a capture read by it and saved automatically; stopping a request that never finishes. Both use a synthetic HTTP server inside the test runner.
+- **Local servers:** plain `http://` was reached at `127.0.0.1`, `localhost`, a private network IP address and a `.local` name.
+- **Skipped:** `testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`.
+- **Failed:** `testAutomaticCaptureUndoReturnsToPendingReviewWithoutResaving`. The on-device model marked its synthetic receipt as not a purchase, so the capture correctly stayed in review instead of being saved automatically. It failed 4 of 4 repeats, and also 4 of 4 on the code from before the AI services change, whose model prompts are identical.
+
+Not verified: real requests to Claude, OpenAI or Gemini (no API keys were used); iOS 17, 18 and 26 runtimes; a physical iPhone without Apple Intelligence, including the local-network permission prompt.
+
+## Accounts, planning, statistics and backup — 18 December 2026
+
+Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2. Full run: 124 passed (108 unit, 16 UI), 1 skipped, 0 failed. The Release build also succeeded. The chart's tap gesture was added after that run; the unit tests and the planning UI test were repeated with it.
+
+- **Unit (21 new):** balances with payments, income, transfers and transfers between currencies; which account a capture goes to; filters and day grouping; date and time at UTC+14 and UTC−11; budgets; statistics; repeats at month end and from 29 February; reminder times and the 60-notification limit; custom, removed and historical categories; image reduction and deletion with its transaction; backup round trip, restore over changed data, and refusal of damaged, foreign and newer files. The existing legacy-store test now also covers the new fields and models.
+- **UI (4 new, others updated for the tabs):** one Cancel and one Save in the form; discarding changes; balances after a payment and a transfer; filters by account and type; recording a planned payment and its effect on a budget; adding a category while entering a transaction.
+- **By hand, with sample data:** saving a backup to Files and restoring it into an empty ledger; attaching an image from Photos; the 35 pending reminders iOS held for three sample plans (names, amounts, 9 AM the day before); dark mode, and Dashboard, Planning and Transactions at a very large accessibility text size.
+- **Skipped:** `testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`.
+
+Not verified: a reminder actually arriving, or opening Planning when tapped; a physical iPhone; iOS 17, 18 and 26 runtimes; updating a real installed copy with existing data (only the legacy-store test covers migration); backups with many images; a full VoiceOver audit.
+
+## Daily reminder removed — 21 December 2026
+
+Reminders are now only for planned payments that are due. Settings no longer has the daily 8 PM "log your spending" reminder, and its UI test and schedule test were removed. Each reminder sync removes the repeating daily reminder that earlier versions scheduled. Planned payments may now use all 64 pending notifications.
+
+Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2: the 21 `LedgerTests` (including reminder times and the notification limit) and `testPlannedPaymentIsRecordedAndCountsTowardABudget` passed. The full suite was not rerun.
+
+Not verified: that an installed copy with the old daily reminder turned on stops receiving it after updating.
+
+## Time of day in screenshot imports — 22 December 2026
+
+Imports now keep a time of day. The model returns a printed time (`timeText`), which is accepted only as "14:05" or "2:05 PM". If there is none, a capture of a same-day payment takes its capture time. Review Import shows the time, with Add Time and a remove button, and Save stores it.
+
+- **Unit (3 new, 3 updated), iPhone 17 / iOS 27.2:** `ScreenshotImportTests`, `LedgerTests` and `CloudAITests`, 71 passed, including the live on-device model tests with the new field.
+- **By hand, iPhone Air / iOS 27.2, synthetic receipts through the capture intent (`-uiTesting`, `MONEYFINDER_UI_IMAGE`):** a receipt printing "2026-12-20 19:42" showed Time 7:42 PM. Removing it showed Add Time, and Add Time filled in the capture time. After removing it again, Retry extraction brought back 7:42 PM. The saved row read "Dec 20, 7:42 PM". A receipt dated today with no time showed the capture time. The 2026-10-31 fixture, which has no time, showed Add Time.
+
+Not verified: UI tests (not rerun); a cloud AI service returning `timeText`; changing the time with the picker wheel; captures that were already waiting in review before updating. Those now save without a time unless one is added.
+
+## Imported screenshots kept as the transaction's image — 22 December 2026
+
+Saving an import, by hand or automatically, now stores the screenshot as the transaction's image: a JPEG copy of at most 1600 pixels without the original's metadata, the same as an image added in the form. A draft whose screenshot is missing or unreadable can't be saved.
+
+- **Unit, iPhone 17 / iOS 27.2:** `ScreenshotImportTests`, `LedgerTests` and `CloudAITests`, 72 passed. That includes the new `testCommitAlwaysKeepsTheScreenshotAsTheAttachment`, and the automatic-save test now checks for the image.
+- **UI, iPhone 17 / iOS 27.2:** `testIntentOCRReviewSaveAndExactDuplicateProtection` and `testAutomaticCaptureEditReturnsToDashboard` passed. Both now check that the saved row reads "Has image".
+
+Not verified: the full suite; a Photos import saved by hand (`testBackTapInstructionsAndPhotoPickerImport` wasn't run); a physical iPhone; transactions imported before this change, which have no image because their screenshots were deleted when they were saved.
+
+## Planning buttons — 22 December 2026
+
+An empty Upcoming or Budgets section now shows an Add Planned Payment or Add Budget button. A section with items has Edit in its header and an Add More row. Edit applies to that section only: it shows a delete button on each row, which asks before deleting, and hides the check marks and Add More until Done.
+
+Verified on the iPhone Air / iOS 27.2 simulator using Xcode 27.2, on a copy of the last commit plus only the reminder and Planning changes (another change in progress in the same folder didn't build at the time): the 21 `LedgerTests`, the new `testPlanningEmptyStateAddMoreAndEdit` and `testPlannedPaymentIsRecordedAndCountsTowardABudget` passed. With sample data, the header was checked by hand at the Accessibility XXL and XXXL text sizes; at the largest, Edit moves under the section title.
+
+Not verified: the full suite; VoiceOver; dark mode.
+
+## Zoom, rotate and crop; camera import — 22 December 2026
+
+Images open full screen in one viewer: pinch or double-tap to zoom. A transaction's image needs Edit before Rotate Left and Crop, and Done replaces the image in the form. Review Import has Rotate Left and Crop under the screenshot, with no Edit step. Those change only the image saved with the transaction; extraction and duplicate checks still use the screenshot as it arrived. Add → Take photo, and Take Photo under Imports, open the camera, and the photo is read like a Photos import.
+
+Verified on the iPhone 17 / iOS 27.2 simulator using Xcode 27.2. Full run: 134 passed (116 unit, 18 UI), 1 skipped (`testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`), 0 failed. The run included the Planning changes above, which were in the same working tree.
+
+- **Unit (6 new, 2 updated):** rotate-then-crop pixels and sizes; a crop that turns with the image; whole, damaged and out-of-range crops; crop handles kept inside the image and above a minimum size; a draft's edit surviving a round trip, and a damaged edit not losing the draft; the saved image turned as reviewed; camera photos re-encoded upright, reduced to 4096 pixels and accepted by intake.
+- **UI (1 new):** `testImportedImageIsEditedInReviewAndInTheViewer` rotates, resets and crops in Review Import, checks the saved image is the cropped one, then checks that the viewer zooms by pinching, hides Rotate and Crop until Edit, and rotates after Edit.
+- Fixed along the way: a sheet on a `Section` was attached to every row in it and closed Review Import when Crop opened, and crop handles measured the drag in their own moving coordinates. An earlier run failed `testLiveImageExtractionOnDevice` once with a model-catalog error from Apple's model service; it passed on its own and in the full run.
+
+Not verified: the camera, which the simulator doesn't have (Take photo is hidden there), including the access prompt and the Camera Access Is Off screen; a physical iPhone; VoiceOver use of the zoom and crop controls; dark mode; very large photos.
+
+## Settings tab and new backups — 22 December 2026
+
+Settings is now the fifth tab instead of a sheet opened from Dashboard. Backups follow Coffee Development Kit: export, back up on this iPhone or to a linked folder, automatic backups, and restoring by merging or replacing. The file format is unchanged, so earlier backups still restore.
+
+Verified on the iOS 27.2 simulators using Xcode 27.2. Unit tests, iPhone 17: 125 passed. UI tests, iPhone Air: 18 passed, 1 skipped (`testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`), 0 failed. Two small edits to the backup screen came after the full UI run; the unit tests and `testBackupsAreSavedMergedAndDeleted` were repeated with them. The Release build also succeeded.
+
+- **Unit (9 new):** a merge adds only what is missing, keeps later edits and changes nothing the second time; a merge into an empty ledger restores everything; a merge skips a screenshot imported again, puts new accounts last and drops links to an account that changed currency; listing, reading and deleting backups; when automatic backups are due; no automatic backup of an empty ledger; the 10 newest automatic backups kept and manual ones untouched; a linked folder, unlinking it, and a missing one.
+- **UI (1 new, others updated for the tab):** `testBackupsAreSavedMergedAndDeleted` makes an automatic backup by leaving the app and a manual one, merges a deleted transaction back, and deletes a backup.
+- **By hand, sample data, iPhone 17:** linking a folder under On My iPhone with the system picker; an automatic backup written there on leaving the app; access to it after a relaunch; Replace Everything from it; the MoneyFinder folder showing in the Files picker.
+- An earlier unit run failed `testLiveImageExtractionOnDevice` with a model-catalog error from Apple's model service while the UI tests were running. It passed on its own and in the final run.
+- In the Files app on the iPhone 17 simulator, the MoneyFinder folder is listed with its item count, but tapping it returns to On My iPhone straight away, and Files logs `Cannot find source for location`. Coffee Development Kit's folder does the same there. The cause is unknown, so check on a physical iPhone that the folder opens.
+
+Not verified: iCloud Drive itself, including syncing, files not downloaded yet and a second device (the simulator has no iCloud account); Export Backup and Restore from File since the change; a capture arriving while a backup sheet is open; backups with many images; iOS 17, 18 and 26 runtimes; a physical iPhone; dark mode; very large text; VoiceOver.
+
+## Dashboard order and transaction search — 22 December 2026
+
+Dashboard now shows This month, Balance, then Recent transactions; capture setup and Needs review stay above them when they apply. Balance lists the three accounts with the most transactions in the last 30 days, with Show More for the rest. Upcoming payments are only on Planning, which already listed them all. Transactions has a search field for notes, categories, accounts and amounts. A search covers every month unless a date range was chosen.
+
+Verified on the iOS 27.2 simulators using Xcode 27.2, with the two parts running at the same time. Unit tests, iPhone Air: 127 passed. UI tests, iPhone 18 Pro: 20 passed, 1 skipped (`testBackTapInstructionsAndPhotoPickerImport`, which needs `MONEYFINDER_SEEDED_PHOTOS`), 0 failed.
+
+- **Unit (2 new):** accounts ordered by recent activity, counting both sides of a transfer and keeping the user's order for ties; search by note, category, account and amount, across months and within chosen dates, with US and Indonesian number formats.
+- **UI (2 new):** `testDashboardShowsThreeMostActiveAccountsUntilExpanded` and `testTransactionsAreFoundBySearching`.
+- **By hand, sample data, iPhone Air:** the dashboard order and Planning's Upcoming section; a search across two months; `270.000` finding Rp 270,000; clearing a search returning to the month; dark mode on Dashboard and Transactions; the top of both screens at the largest text size.
+- Transactions opens with its compact title, and the large one appears when the list is pulled down. The other search field placements kept the large title but hid the field until then.
+- An earlier unit run failed `testLiveImageExtractionOnDevice` with a model-catalog error from Apple's model service. It passed in the three full unit runs after that.
+
+Not verified: search with thousands of transactions; VoiceOver; iOS 17, 18 and 26 runtimes; a physical iPhone.
+
+## Capture Spending Shortcut for the current bundle ID — 22 December 2026
+
+The app's bundle ID became `com.sienta01.MoneyFinder` in `28781bc`, but the published Shortcut still targeted `com.example.MoneyFinder`. The source was changed to the current ID, signed, and published under a new iCloud link, which Add Capture Shortcut now opens. The published file is identical to `Shortcuts/Capture Spending.shortcut`, and its actions match `CaptureSpending.plist`.
+
+Verified on the iPhone 18 Pro / iOS 27.2 simulator using Xcode 27.2: `testAddCaptureShortcutInstallsReadyMadeWorkflow` passed with the new link. Running the installed Shortcut by hand took a screenshot, asked to share it with MoneyFinder, and opened it in Review Import.
+
+Not verified: Back Tap itself, which the simulator doesn't have; a physical iPhone; replacing an earlier copy of the Shortcut that is already assigned to Back Tap.

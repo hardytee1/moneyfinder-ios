@@ -69,4 +69,23 @@ enum ImportValidation {
         }
         return candidates.count == 1 ? candidates.first : nil
     }
+
+    /// A printed time of day as minutes after midnight, or nil. Accepts 24-hour "14:05" and 12-hour "2:05 PM";
+    /// seconds are dropped. Anything else, including a time zone label, is rejected rather than guessed.
+    static func minuteOfDay(_ raw: String) -> Int? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let pattern = #"^([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(?:\s*([AP])\.?M\.?)?$"#
+        guard let match = try? NSRegularExpression(pattern: pattern)
+            .firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func group(_ index: Int) -> String? { Range(match.range(at: index), in: text).map { String(text[$0]) } }
+        guard var hour = group(1).flatMap(Int.init), let minute = group(2).flatMap(Int.init), minute < 60,
+              (group(3).flatMap(Int.init) ?? 0) < 60 else { return nil }
+        if let meridiem = group(4) {
+            guard (1...12).contains(hour) else { return nil }
+            hour = hour % 12 + (meridiem == "P" ? 12 : 0)
+        } else {
+            guard hour < 24 else { return nil }
+        }
+        return hour * 60 + minute
+    }
 }

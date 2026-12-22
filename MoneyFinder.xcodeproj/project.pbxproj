@@ -7,8 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B00000000000000000000018 /* CurrencyAmountField.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000001A /* CurrencyAmountField.swift */; };
-		B00000000000000000000017 /* LogSpendingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000019 /* LogSpendingView.swift */; };
 		B00000000000000000000001 /* MoneyFinderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000001 /* MoneyFinderApp.swift */; };
 		B00000000000000000000002 /* SpendingDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000002 /* SpendingDate.swift */; };
 		B00000000000000000000003 /* Expense.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000003 /* Expense.swift */; };
@@ -16,34 +14,71 @@
 		B00000000000000000000005 /* PeriodSpendingCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000005 /* PeriodSpendingCalculator.swift */; };
 		B00000000000000000000006 /* ReminderManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000006 /* ReminderManager.swift */; };
 		B00000000000000000000007 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000007 /* RootView.swift */; };
-		B00000000000000000000008 /* InsightCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000008 /* InsightCard.swift */; };
 		B00000000000000000000009 /* ExpenseRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000009 /* ExpenseRow.swift */; };
-		B0000000000000000000000A /* ReminderControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000A /* ReminderControlView.swift */; };
-		B0000000000000000000000B /* SpendingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000B /* SpendingView.swift */; };
 		B0000000000000000000000C /* ExpenseEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000C /* ExpenseEditorView.swift */; };
 		B00000000000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000010 /* Assets.xcassets */; };
 		B00000000000000000000011 /* PeriodSpendingCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000011 /* PeriodSpendingCalculatorTests.swift */; };
 		B00000000000000000000012 /* CurrencyAmountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000012 /* CurrencyAmountTests.swift */; };
-		B00000000000000000000013 /* ReminderScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000013 /* ReminderScheduleTests.swift */; };
 		B00000000000000000000014 /* ExpensePersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000014 /* ExpensePersistenceTests.swift */; };
 		B00000000000000000000015 /* DebugPreviewDataSeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000017 /* DebugPreviewDataSeeder.swift */; };
 		B00000000000000000000016 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000018 /* PrivacyInfo.xcprivacy */; };
-		BA0000000000000000000001 = {isa = PBXBuildFile; fileRef = FA0000000000000000000001; };
-		BA0000000000000000000002 = {isa = PBXBuildFile; fileRef = FA0000000000000000000002; };
-		BA0000000000000000000003 = {isa = PBXBuildFile; fileRef = FA0000000000000000000003; };
-		BA0000000000000000000004 = {isa = PBXBuildFile; fileRef = FA0000000000000000000004; };
-		BA0000000000000000000005 = {isa = PBXBuildFile; fileRef = FA0000000000000000000005; };
-		BA0000000000000000000006 = {isa = PBXBuildFile; fileRef = FA0000000000000000000006; };
-		BA0000000000000000000007 = {isa = PBXBuildFile; fileRef = FA0000000000000000000007; };
-		BA0000000000000000000008 = {isa = PBXBuildFile; fileRef = FA0000000000000000000008; };
-		BA0000000000000000000009 = {isa = PBXBuildFile; fileRef = FA0000000000000000000009; };
-		BB0000000000000000000001 = {isa = PBXBuildFile; fileRef = FB0000000000000000000001; };
-		BB0000000000000000000002 = {isa = PBXBuildFile; fileRef = FB0000000000000000000002; };
-		BC0000000000000000000001 = {isa = PBXBuildFile; fileRef = FC0000000000000000000001; };
-		BC0000000000000000000002 = {isa = PBXBuildFile; fileRef = FC0000000000000000000002; };
-        QA0000000000000000000004 = {isa = PBXBuildFile; fileRef = QA0000000000000000000001; };
-        QA0000000000000000000005 = {isa = PBXBuildFile; fileRef = QA0000000000000000000002; };
-        BA1000000000000000000001 /* ShortcutInstallerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1000000000000000000001; };
+		B00000000000000000000018 /* CurrencyAmountField.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000001A /* CurrencyAmountField.swift */; };
+		BA0000000000000000000001 /* Imports/ExpenseCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000001 /* Imports/ExpenseCategory.swift */; };
+		BA0000000000000000000002 /* Imports/ImportDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000002 /* Imports/ImportDraft.swift */; };
+		BA0000000000000000000003 /* Imports/ImportInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000003 /* Imports/ImportInboxView.swift */; };
+		BA0000000000000000000004 /* Imports/ImportReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000004 /* Imports/ImportReviewView.swift */; };
+		BA0000000000000000000005 /* Imports/ImportScreenshotIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000005 /* Imports/ImportScreenshotIntent.swift */; };
+		BA0000000000000000000006 /* Imports/ImportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000006 /* Imports/ImportStore.swift */; };
+		BA0000000000000000000007 /* Imports/ImportValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000007 /* Imports/ImportValidation.swift */; };
+		BA0000000000000000000008 /* Imports/ScreenshotExtraction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000008 /* Imports/ScreenshotExtraction.swift */; };
+		BA0000000000000000000009 /* Imports/ScreenshotOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* Imports/ScreenshotOCR.swift */; };
+		BA1000000000000000000001 /* Imports/ShortcutInstallerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1000000000000000000001 /* Imports/ShortcutInstallerView.swift */; };
+		BB0000000000000000000001 /* ScreenshotImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0000000000000000000001 /* ScreenshotImportTests.swift */; };
+		BB0000000000000000000002 /* CurrencyAmountFieldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0000000000000000000002 /* CurrencyAmountFieldTests.swift */; };
+		BC0000000000000000000001 /* Imports/ImportExpenseCommit.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0000000000000000000001 /* Imports/ImportExpenseCommit.swift */; };
+		BC0000000000000000000002 /* Services/CurrencySpendingTotals.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0000000000000000000002 /* Services/CurrencySpendingTotals.swift */; };
+		QA0000000000000000000004 /* Services/SimulatorTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = QA0000000000000000000001 /* Services/SimulatorTestSupport.swift */; };
+		QA0000000000000000000005 /* MoneyFinderUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = QA0000000000000000000002 /* MoneyFinderUITests.swift */; };
+		BD0000000000000000000001 /* AIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000001 /* AIService.swift */; };
+		BD0000000000000000000002 /* AppleIntelligence.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000002 /* AppleIntelligence.swift */; };
+		BD0000000000000000000003 /* AIKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000003 /* AIKeyStore.swift */; };
+		BD0000000000000000000004 /* CloudAIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000004 /* CloudAIClient.swift */; };
+		BD0000000000000000000005 /* AIRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000005 /* AIRouter.swift */; };
+		BD0000000000000000000006 /* AIServicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000006 /* AIServicesView.swift */; };
+		BD0000000000000000000007 /* CloudAITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD0000000000000000000007 /* CloudAITests.swift */; };
+		BE0000000000000000000001 /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000001 /* Account.swift */; };
+		BE0000000000000000000002 /* PlannedPayment.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000002 /* PlannedPayment.swift */; };
+		BE0000000000000000000003 /* Budget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000003 /* Budget.swift */; };
+		BE0000000000000000000004 /* CustomCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000004 /* CustomCategory.swift */; };
+		BE0000000000000000000005 /* CategoryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000005 /* CategoryCatalog.swift */; };
+		BE0000000000000000000006 /* LedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000006 /* LedgerStore.swift */; };
+		BE0000000000000000000007 /* AccountLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000007 /* AccountLedger.swift */; };
+		BE0000000000000000000008 /* BudgetCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000008 /* BudgetCalculator.swift */; };
+		BE0000000000000000000009 /* TransactionFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000009 /* TransactionFilter.swift */; };
+		BE000000000000000000000A /* StatisticsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000A /* StatisticsCalculator.swift */; };
+		BE000000000000000000000B /* AttachmentImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000B /* AttachmentImage.swift */; };
+		BE000000000000000000000C /* PlannedPaymentReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000C /* PlannedPaymentReminders.swift */; };
+		BE000000000000000000000D /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000D /* AppRouter.swift */; };
+		BE000000000000000000000E /* LedgerBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000E /* LedgerBackup.swift */; };
+		BE000000000000000000000F /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000F /* DashboardView.swift */; };
+		BE0000000000000000000010 /* TransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000010 /* TransactionsView.swift */; };
+		BE0000000000000000000011 /* PlanningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000011 /* PlanningView.swift */; };
+		BE0000000000000000000012 /* PlannedPaymentEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000012 /* PlannedPaymentEditorView.swift */; };
+		BE0000000000000000000013 /* BudgetEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000013 /* BudgetEditorView.swift */; };
+		BE0000000000000000000014 /* StatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000014 /* StatisticsView.swift */; };
+		BE0000000000000000000015 /* AccountsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000015 /* AccountsView.swift */; };
+		BE0000000000000000000016 /* CategoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000016 /* CategoriesView.swift */; };
+		BE0000000000000000000017 /* BackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000017 /* BackupView.swift */; };
+		BE0000000000000000000018 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000018 /* SettingsView.swift */; };
+		BE0000000000000000000019 /* AttachmentSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000019 /* AttachmentSection.swift */; };
+		BE000000000000000000001A /* LedgerPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001A /* LedgerPickers.swift */; };
+		BE000000000000000000001B /* PeriodNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001B /* PeriodNavigator.swift */; };
+		BE000000000000000000001E /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001E /* ImageViewer.swift */; };
+		BA2000000000000000000001 /* Imports/CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2000000000000000000001 /* Imports/CameraCapture.swift */; };
+		BE000000000000000000001C /* Imports/CaptureInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001C /* Imports/CaptureInbox.swift */; };
+		BE000000000000000000001D /* LedgerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001D /* LedgerTests.swift */; };
+		BE000000000000000000001F /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000001F /* BackupService.swift */; };
+		BE0000000000000000000020 /* BackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0000000000000000000020 /* BackupServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,12 +89,16 @@
 			remoteGlobalIDString = A00000000000000000000002;
 			remoteInfo = MoneyFinder;
 		};
-        QA000000000000000000000A = {isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A00000000000000000000002; remoteInfo = MoneyFinder; };
+		QA000000000000000000000A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000002;
+			remoteInfo = MoneyFinder;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		F0000000000000000000001A /* CurrencyAmountField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmountField.swift; sourceTree = "<group>"; };
-		F00000000000000000000019 /* LogSpendingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogSpendingView.swift; sourceTree = "<group>"; };
 		F00000000000000000000001 /* MoneyFinderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFinderApp.swift; sourceTree = "<group>"; };
 		F00000000000000000000002 /* SpendingDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendingDate.swift; sourceTree = "<group>"; };
 		F00000000000000000000003 /* Expense.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Expense.swift; sourceTree = "<group>"; };
@@ -67,37 +106,75 @@
 		F00000000000000000000005 /* PeriodSpendingCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodSpendingCalculator.swift; sourceTree = "<group>"; };
 		F00000000000000000000006 /* ReminderManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderManager.swift; sourceTree = "<group>"; };
 		F00000000000000000000007 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		F00000000000000000000008 /* InsightCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCard.swift; sourceTree = "<group>"; };
 		F00000000000000000000009 /* ExpenseRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseRow.swift; sourceTree = "<group>"; };
-		F0000000000000000000000A /* ReminderControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderControlView.swift; sourceTree = "<group>"; };
-		F0000000000000000000000B /* SpendingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpendingView.swift; sourceTree = "<group>"; };
 		F0000000000000000000000C /* ExpenseEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseEditorView.swift; sourceTree = "<group>"; };
 		F00000000000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F00000000000000000000011 /* PeriodSpendingCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodSpendingCalculatorTests.swift; sourceTree = "<group>"; };
 		F00000000000000000000012 /* CurrencyAmountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmountTests.swift; sourceTree = "<group>"; };
-		F00000000000000000000013 /* ReminderScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderScheduleTests.swift; sourceTree = "<group>"; };
 		F00000000000000000000014 /* ExpensePersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpensePersistenceTests.swift; sourceTree = "<group>"; };
 		F00000000000000000000015 /* MoneyFinder.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoneyFinder.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00000000000000000000016 /* MoneyFinderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoneyFinderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00000000000000000000017 /* DebugPreviewDataSeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugPreviewDataSeeder.swift; sourceTree = "<group>"; };
 		F00000000000000000000018 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		FA0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ExpenseCategory.swift; sourceTree = "<group>"; };
-		FA0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportDraft.swift; sourceTree = "<group>"; };
-		FA0000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportInboxView.swift; sourceTree = "<group>"; };
-		FA0000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportReviewView.swift; sourceTree = "<group>"; };
-		FA0000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportScreenshotIntent.swift; sourceTree = "<group>"; };
-		FA0000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportStore.swift; sourceTree = "<group>"; };
-		FA0000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportValidation.swift; sourceTree = "<group>"; };
-		FA0000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ScreenshotExtraction.swift; sourceTree = "<group>"; };
-		FA0000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ScreenshotOCR.swift; sourceTree = "<group>"; };
-		FB0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotImportTests.swift; sourceTree = "<group>"; };
-		FB0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmountFieldTests.swift; sourceTree = "<group>"; };
-		FC0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportExpenseCommit.swift; sourceTree = "<group>"; };
-		FC0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/CurrencySpendingTotals.swift; sourceTree = "<group>"; };
-        QA0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SimulatorTestSupport.swift; sourceTree = "<group>"; };
-        QA0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFinderUITests.swift; sourceTree = "<group>"; };
-        QA0000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = MoneyFinderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-        FA1000000000000000000001 /* ShortcutInstallerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ShortcutInstallerView.swift; sourceTree = "<group>"; };
+		F0000000000000000000001A /* CurrencyAmountField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmountField.swift; sourceTree = "<group>"; };
+		FA0000000000000000000001 /* Imports/ExpenseCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ExpenseCategory.swift; sourceTree = "<group>"; };
+		FA0000000000000000000002 /* Imports/ImportDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportDraft.swift; sourceTree = "<group>"; };
+		FA0000000000000000000003 /* Imports/ImportInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportInboxView.swift; sourceTree = "<group>"; };
+		FA0000000000000000000004 /* Imports/ImportReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportReviewView.swift; sourceTree = "<group>"; };
+		FA0000000000000000000005 /* Imports/ImportScreenshotIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportScreenshotIntent.swift; sourceTree = "<group>"; };
+		FA0000000000000000000006 /* Imports/ImportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportStore.swift; sourceTree = "<group>"; };
+		FA0000000000000000000007 /* Imports/ImportValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportValidation.swift; sourceTree = "<group>"; };
+		FA0000000000000000000008 /* Imports/ScreenshotExtraction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ScreenshotExtraction.swift; sourceTree = "<group>"; };
+		FA0000000000000000000009 /* Imports/ScreenshotOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ScreenshotOCR.swift; sourceTree = "<group>"; };
+		FA1000000000000000000001 /* Imports/ShortcutInstallerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ShortcutInstallerView.swift; sourceTree = "<group>"; };
+		FB0000000000000000000001 /* ScreenshotImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotImportTests.swift; sourceTree = "<group>"; };
+		FB0000000000000000000002 /* CurrencyAmountFieldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyAmountFieldTests.swift; sourceTree = "<group>"; };
+		FC0000000000000000000001 /* Imports/ImportExpenseCommit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/ImportExpenseCommit.swift; sourceTree = "<group>"; };
+		FC0000000000000000000002 /* Services/CurrencySpendingTotals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/CurrencySpendingTotals.swift; sourceTree = "<group>"; };
+		QA0000000000000000000001 /* Services/SimulatorTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/SimulatorTestSupport.swift; sourceTree = "<group>"; };
+		QA0000000000000000000002 /* MoneyFinderUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyFinderUITests.swift; sourceTree = "<group>"; };
+		QA0000000000000000000003 /* MoneyFinderUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = MoneyFinderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FD0000000000000000000001 /* AIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIService.swift; sourceTree = "<group>"; };
+		FD0000000000000000000002 /* AppleIntelligence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleIntelligence.swift; sourceTree = "<group>"; };
+		FD0000000000000000000003 /* AIKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIKeyStore.swift; sourceTree = "<group>"; };
+		FD0000000000000000000004 /* CloudAIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAIClient.swift; sourceTree = "<group>"; };
+		FD0000000000000000000005 /* AIRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIRouter.swift; sourceTree = "<group>"; };
+		FD0000000000000000000006 /* AIServicesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIServicesView.swift; sourceTree = "<group>"; };
+		FD0000000000000000000007 /* CloudAITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudAITests.swift; sourceTree = "<group>"; };
+		FE0000000000000000000001 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
+		FE0000000000000000000002 /* PlannedPayment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedPayment.swift; sourceTree = "<group>"; };
+		FE0000000000000000000003 /* Budget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Budget.swift; sourceTree = "<group>"; };
+		FE0000000000000000000004 /* CustomCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomCategory.swift; sourceTree = "<group>"; };
+		FE0000000000000000000005 /* CategoryCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryCatalog.swift; sourceTree = "<group>"; };
+		FE0000000000000000000006 /* LedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerStore.swift; sourceTree = "<group>"; };
+		FE0000000000000000000007 /* AccountLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountLedger.swift; sourceTree = "<group>"; };
+		FE0000000000000000000008 /* BudgetCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetCalculator.swift; sourceTree = "<group>"; };
+		FE0000000000000000000009 /* TransactionFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionFilter.swift; sourceTree = "<group>"; };
+		FE000000000000000000000A /* StatisticsCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsCalculator.swift; sourceTree = "<group>"; };
+		FE000000000000000000000B /* AttachmentImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentImage.swift; sourceTree = "<group>"; };
+		FE000000000000000000000C /* PlannedPaymentReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedPaymentReminders.swift; sourceTree = "<group>"; };
+		FE000000000000000000000D /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
+		FE000000000000000000000E /* LedgerBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerBackup.swift; sourceTree = "<group>"; };
+		FE000000000000000000000F /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000010 /* TransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000011 /* PlanningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000012 /* PlannedPaymentEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedPaymentEditorView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000013 /* BudgetEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEditorView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000014 /* StatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000015 /* AccountsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountsView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000016 /* CategoriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000017 /* BackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000018 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		FE0000000000000000000019 /* AttachmentSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttachmentSection.swift; sourceTree = "<group>"; };
+		FE000000000000000000001A /* LedgerPickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerPickers.swift; sourceTree = "<group>"; };
+		FE000000000000000000001B /* PeriodNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeriodNavigator.swift; sourceTree = "<group>"; };
+		FE000000000000000000001E /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
+		FA2000000000000000000001 /* Imports/CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/CameraCapture.swift; sourceTree = "<group>"; };
+		FE000000000000000000001C /* Imports/CaptureInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Imports/CaptureInbox.swift; sourceTree = "<group>"; };
+		FE000000000000000000001D /* LedgerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerTests.swift; sourceTree = "<group>"; };
+		FE000000000000000000001F /* BackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupService.swift; sourceTree = "<group>"; };
+		FE0000000000000000000021 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		FE0000000000000000000020 /* BackupServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupServiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,7 +192,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-        QA0000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		QA0000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -124,7 +207,7 @@
 			children = (
 				A00000000000000000000012 /* MoneyFinder */,
 				A00000000000000000000017 /* MoneyFinderTests */,
-                QA0000000000000000000006,
+				QA0000000000000000000006 /* MoneyFinderUITests */,
 				A00000000000000000000011 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -134,7 +217,7 @@
 			children = (
 				F00000000000000000000015 /* MoneyFinder.app */,
 				F00000000000000000000016 /* MoneyFinderTests.xctest */,
-                QA0000000000000000000003,
+				QA0000000000000000000003 /* MoneyFinderUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -143,25 +226,27 @@
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000001 /* MoneyFinderApp.swift */,
-                FA1000000000000000000001,
-                QA0000000000000000000001,
-				FC0000000000000000000002,
-				FC0000000000000000000001,
-				FA0000000000000000000001,
-				FA0000000000000000000002,
-				FA0000000000000000000003,
-				FA0000000000000000000004,
-				FA0000000000000000000005,
-				FA0000000000000000000006,
-				FA0000000000000000000007,
-				FA0000000000000000000008,
-				FA0000000000000000000009,
-
+				FA1000000000000000000001 /* Imports/ShortcutInstallerView.swift */,
+				QA0000000000000000000001 /* Services/SimulatorTestSupport.swift */,
+				FC0000000000000000000002 /* Services/CurrencySpendingTotals.swift */,
+				FC0000000000000000000001 /* Imports/ImportExpenseCommit.swift */,
+				FA0000000000000000000001 /* Imports/ExpenseCategory.swift */,
+				FA0000000000000000000002 /* Imports/ImportDraft.swift */,
+				FA0000000000000000000003 /* Imports/ImportInboxView.swift */,
+				FA2000000000000000000001 /* Imports/CameraCapture.swift */,
+				FA0000000000000000000004 /* Imports/ImportReviewView.swift */,
+				FA0000000000000000000005 /* Imports/ImportScreenshotIntent.swift */,
+				FA0000000000000000000006 /* Imports/ImportStore.swift */,
+				FA0000000000000000000007 /* Imports/ImportValidation.swift */,
+				FA0000000000000000000008 /* Imports/ScreenshotExtraction.swift */,
+				FA0000000000000000000009 /* Imports/ScreenshotOCR.swift */,
 				A00000000000000000000013 /* Models */,
 				A00000000000000000000014 /* Services */,
 				A00000000000000000000015 /* Views */,
 				F00000000000000000000010 /* Assets.xcassets */,
+				FE0000000000000000000021 /* Info.plist */,
 				F00000000000000000000018 /* PrivacyInfo.xcprivacy */,
+				FE000000000000000000001C /* Imports/CaptureInbox.swift */,
 			);
 			path = MoneyFinder;
 			sourceTree = "<group>";
@@ -172,6 +257,13 @@
 				F00000000000000000000002 /* SpendingDate.swift */,
 				F00000000000000000000003 /* Expense.swift */,
 				F00000000000000000000004 /* CurrencyAmount.swift */,
+				FD0000000000000000000001 /* AIService.swift */,
+				FE0000000000000000000001 /* Account.swift */,
+				FE0000000000000000000002 /* PlannedPayment.swift */,
+				FE0000000000000000000003 /* Budget.swift */,
+				FE0000000000000000000004 /* CustomCategory.swift */,
+				FE0000000000000000000005 /* CategoryCatalog.swift */,
+				FE0000000000000000000006 /* LedgerStore.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -182,6 +274,19 @@
 				F00000000000000000000005 /* PeriodSpendingCalculator.swift */,
 				F00000000000000000000006 /* ReminderManager.swift */,
 				F00000000000000000000017 /* DebugPreviewDataSeeder.swift */,
+				FD0000000000000000000002 /* AppleIntelligence.swift */,
+				FD0000000000000000000003 /* AIKeyStore.swift */,
+				FD0000000000000000000004 /* CloudAIClient.swift */,
+				FD0000000000000000000005 /* AIRouter.swift */,
+				FE0000000000000000000007 /* AccountLedger.swift */,
+				FE0000000000000000000008 /* BudgetCalculator.swift */,
+				FE0000000000000000000009 /* TransactionFilter.swift */,
+				FE000000000000000000000A /* StatisticsCalculator.swift */,
+				FE000000000000000000000B /* AttachmentImage.swift */,
+				FE000000000000000000000C /* PlannedPaymentReminders.swift */,
+				FE000000000000000000000D /* AppRouter.swift */,
+				FE000000000000000000000E /* LedgerBackup.swift */,
+				FE000000000000000000001F /* BackupService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -190,10 +295,19 @@
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000007 /* RootView.swift */,
-				F00000000000000000000019 /* LogSpendingView.swift */,
-				F0000000000000000000000B /* SpendingView.swift */,
 				F0000000000000000000000C /* ExpenseEditorView.swift */,
+				FD0000000000000000000006 /* AIServicesView.swift */,
 				A00000000000000000000016 /* Components */,
+				FE000000000000000000000F /* DashboardView.swift */,
+				FE0000000000000000000010 /* TransactionsView.swift */,
+				FE0000000000000000000011 /* PlanningView.swift */,
+				FE0000000000000000000012 /* PlannedPaymentEditorView.swift */,
+				FE0000000000000000000013 /* BudgetEditorView.swift */,
+				FE0000000000000000000014 /* StatisticsView.swift */,
+				FE0000000000000000000015 /* AccountsView.swift */,
+				FE0000000000000000000016 /* CategoriesView.swift */,
+				FE0000000000000000000017 /* BackupView.swift */,
+				FE0000000000000000000018 /* SettingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -202,9 +316,11 @@
 			isa = PBXGroup;
 			children = (
 				F0000000000000000000001A /* CurrencyAmountField.swift */,
-				F00000000000000000000008 /* InsightCard.swift */,
 				F00000000000000000000009 /* ExpenseRow.swift */,
-				F0000000000000000000000A /* ReminderControlView.swift */,
+				FE0000000000000000000019 /* AttachmentSection.swift */,
+				FE000000000000000000001A /* LedgerPickers.swift */,
+				FE000000000000000000001B /* PeriodNavigator.swift */,
+				FE000000000000000000001E /* ImageViewer.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -214,15 +330,24 @@
 			children = (
 				F00000000000000000000011 /* PeriodSpendingCalculatorTests.swift */,
 				F00000000000000000000012 /* CurrencyAmountTests.swift */,
-				F00000000000000000000013 /* ReminderScheduleTests.swift */,
 				F00000000000000000000014 /* ExpensePersistenceTests.swift */,
-				FB0000000000000000000002,
-				FB0000000000000000000001,
+				FB0000000000000000000002 /* CurrencyAmountFieldTests.swift */,
+				FB0000000000000000000001 /* ScreenshotImportTests.swift */,
+				FD0000000000000000000007 /* CloudAITests.swift */,
+				FE000000000000000000001D /* LedgerTests.swift */,
+				FE0000000000000000000020 /* BackupServiceTests.swift */,
 			);
 			path = MoneyFinderTests;
 			sourceTree = "<group>";
 		};
-        QA0000000000000000000006 = {isa = PBXGroup; children = (QA0000000000000000000002,); path = MoneyFinderUITests; sourceTree = "<group>"; };
+		QA0000000000000000000006 /* MoneyFinderUITests */ = {
+			isa = PBXGroup;
+			children = (
+				QA0000000000000000000002 /* MoneyFinderUITests.swift */,
+			);
+			path = MoneyFinderUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -261,7 +386,24 @@
 			productReference = F00000000000000000000016 /* MoneyFinderTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-        QA000000000000000000000C = {isa = PBXNativeTarget; buildConfigurationList = QA000000000000000000000F; buildPhases = (QA0000000000000000000007, QA0000000000000000000008, QA0000000000000000000009,); buildRules = (); dependencies = (QA000000000000000000000B,); name = MoneyFinderUITests; productName = MoneyFinderUITests; productReference = QA0000000000000000000003; productType = "com.apple.product-type.bundle.ui-testing"; };
+		QA000000000000000000000C /* MoneyFinderUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = QA000000000000000000000F /* Build configuration list for PBXNativeTarget "MoneyFinderUITests" */;
+			buildPhases = (
+				QA0000000000000000000007 /* Sources */,
+				QA0000000000000000000008 /* Frameworks */,
+				QA0000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				QA000000000000000000000B /* PBXTargetDependency */,
+			);
+			name = MoneyFinderUITests;
+			productName = MoneyFinderUITests;
+			productReference = QA0000000000000000000003 /* MoneyFinderUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -270,7 +412,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2660;
-				LastUpgradeCheck = 2660;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					A00000000000000000000002 = {
 						CreatedOnToolsVersion = 26.6;
@@ -296,7 +438,7 @@
 			targets = (
 				A00000000000000000000002 /* MoneyFinder */,
 				A00000000000000000000003 /* MoneyFinderTests */,
-                QA000000000000000000000C,
+				QA000000000000000000000C /* MoneyFinderUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -318,7 +460,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-        QA0000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		QA0000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -327,20 +475,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				B00000000000000000000001 /* MoneyFinderApp.swift in Sources */,
-                BA1000000000000000000001,
-                QA0000000000000000000004,
-				BC0000000000000000000002,
-				BC0000000000000000000001,
-				BA0000000000000000000001,
-				BA0000000000000000000002,
-				BA0000000000000000000003,
-				BA0000000000000000000004,
-				BA0000000000000000000005,
-				BA0000000000000000000006,
-				BA0000000000000000000007,
-				BA0000000000000000000008,
-				BA0000000000000000000009,
-
+				BA1000000000000000000001 /* Imports/ShortcutInstallerView.swift in Sources */,
+				QA0000000000000000000004 /* Services/SimulatorTestSupport.swift in Sources */,
+				BC0000000000000000000002 /* Services/CurrencySpendingTotals.swift in Sources */,
+				BC0000000000000000000001 /* Imports/ImportExpenseCommit.swift in Sources */,
+				BA0000000000000000000001 /* Imports/ExpenseCategory.swift in Sources */,
+				BA0000000000000000000002 /* Imports/ImportDraft.swift in Sources */,
+				BA0000000000000000000003 /* Imports/ImportInboxView.swift in Sources */,
+				BA2000000000000000000001 /* Imports/CameraCapture.swift in Sources */,
+				BA0000000000000000000004 /* Imports/ImportReviewView.swift in Sources */,
+				BA0000000000000000000005 /* Imports/ImportScreenshotIntent.swift in Sources */,
+				BA0000000000000000000006 /* Imports/ImportStore.swift in Sources */,
+				BA0000000000000000000007 /* Imports/ImportValidation.swift in Sources */,
+				BA0000000000000000000008 /* Imports/ScreenshotExtraction.swift in Sources */,
+				BA0000000000000000000009 /* Imports/ScreenshotOCR.swift in Sources */,
 				B00000000000000000000002 /* SpendingDate.swift in Sources */,
 				B00000000000000000000003 /* Expense.swift in Sources */,
 				B00000000000000000000004 /* CurrencyAmount.swift in Sources */,
@@ -348,13 +496,45 @@
 				B00000000000000000000006 /* ReminderManager.swift in Sources */,
 				B00000000000000000000015 /* DebugPreviewDataSeeder.swift in Sources */,
 				B00000000000000000000007 /* RootView.swift in Sources */,
-				B00000000000000000000017 /* LogSpendingView.swift in Sources */,
 				B00000000000000000000018 /* CurrencyAmountField.swift in Sources */,
-				B00000000000000000000008 /* InsightCard.swift in Sources */,
 				B00000000000000000000009 /* ExpenseRow.swift in Sources */,
-				B0000000000000000000000A /* ReminderControlView.swift in Sources */,
-				B0000000000000000000000B /* SpendingView.swift in Sources */,
 				B0000000000000000000000C /* ExpenseEditorView.swift in Sources */,
+				BD0000000000000000000001 /* AIService.swift in Sources */,
+				BD0000000000000000000002 /* AppleIntelligence.swift in Sources */,
+				BD0000000000000000000003 /* AIKeyStore.swift in Sources */,
+				BD0000000000000000000004 /* CloudAIClient.swift in Sources */,
+				BD0000000000000000000005 /* AIRouter.swift in Sources */,
+				BD0000000000000000000006 /* AIServicesView.swift in Sources */,
+				BE0000000000000000000001 /* Account.swift in Sources */,
+				BE0000000000000000000002 /* PlannedPayment.swift in Sources */,
+				BE0000000000000000000003 /* Budget.swift in Sources */,
+				BE0000000000000000000004 /* CustomCategory.swift in Sources */,
+				BE0000000000000000000005 /* CategoryCatalog.swift in Sources */,
+				BE0000000000000000000006 /* LedgerStore.swift in Sources */,
+				BE0000000000000000000007 /* AccountLedger.swift in Sources */,
+				BE0000000000000000000008 /* BudgetCalculator.swift in Sources */,
+				BE0000000000000000000009 /* TransactionFilter.swift in Sources */,
+				BE000000000000000000000A /* StatisticsCalculator.swift in Sources */,
+				BE000000000000000000000B /* AttachmentImage.swift in Sources */,
+				BE000000000000000000000C /* PlannedPaymentReminders.swift in Sources */,
+				BE000000000000000000000D /* AppRouter.swift in Sources */,
+				BE000000000000000000000E /* LedgerBackup.swift in Sources */,
+				BE000000000000000000001F /* BackupService.swift in Sources */,
+				BE000000000000000000000F /* DashboardView.swift in Sources */,
+				BE0000000000000000000010 /* TransactionsView.swift in Sources */,
+				BE0000000000000000000011 /* PlanningView.swift in Sources */,
+				BE0000000000000000000012 /* PlannedPaymentEditorView.swift in Sources */,
+				BE0000000000000000000013 /* BudgetEditorView.swift in Sources */,
+				BE0000000000000000000014 /* StatisticsView.swift in Sources */,
+				BE0000000000000000000015 /* AccountsView.swift in Sources */,
+				BE0000000000000000000016 /* CategoriesView.swift in Sources */,
+				BE0000000000000000000017 /* BackupView.swift in Sources */,
+				BE0000000000000000000018 /* SettingsView.swift in Sources */,
+				BE0000000000000000000019 /* AttachmentSection.swift in Sources */,
+				BE000000000000000000001A /* LedgerPickers.swift in Sources */,
+				BE000000000000000000001B /* PeriodNavigator.swift in Sources */,
+				BE000000000000000000001E /* ImageViewer.swift in Sources */,
+				BE000000000000000000001C /* Imports/CaptureInbox.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,14 +544,23 @@
 			files = (
 				B00000000000000000000011 /* PeriodSpendingCalculatorTests.swift in Sources */,
 				B00000000000000000000012 /* CurrencyAmountTests.swift in Sources */,
-				B00000000000000000000013 /* ReminderScheduleTests.swift in Sources */,
 				B00000000000000000000014 /* ExpensePersistenceTests.swift in Sources */,
-				BB0000000000000000000002,
-				BB0000000000000000000001,
+				BB0000000000000000000002 /* CurrencyAmountFieldTests.swift in Sources */,
+				BB0000000000000000000001 /* ScreenshotImportTests.swift in Sources */,
+				BD0000000000000000000007 /* CloudAITests.swift in Sources */,
+				BE000000000000000000001D /* LedgerTests.swift in Sources */,
+				BE0000000000000000000020 /* BackupServiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-        QA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (QA0000000000000000000005,); runOnlyForDeploymentPostprocessing = 0; };
+		QA0000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				QA0000000000000000000005 /* MoneyFinderUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -380,7 +569,11 @@
 			target = A00000000000000000000002 /* MoneyFinder */;
 			targetProxy = D00000000000000000000001 /* PBXContainerItemProxy */;
 		};
-        QA000000000000000000000B = {isa = PBXTargetDependency; target = A00000000000000000000002; targetProxy = QA000000000000000000000A; };
+		QA000000000000000000000B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000002 /* MoneyFinder */;
+			targetProxy = QA000000000000000000000A /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -388,6 +581,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -418,6 +612,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -440,6 +635,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -449,6 +645,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -480,6 +677,7 @@
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -494,6 +692,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -507,9 +706,14 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = 5JQMCKJRN6;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoneyFinder/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MoneyFinder;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Takes a photo of a receipt or payment screen so MoneyFinder can read the amount, date and merchant.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connects to an AI server on your local network, if you add one under AI Services.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -519,7 +723,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinder;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sienta01.MoneyFinder;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -535,9 +739,14 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = 5JQMCKJRN6;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoneyFinder/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MoneyFinder;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Takes a photo of a receipt or payment screen so MoneyFinder can read the amount, date and merchant.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connects to an AI server on your local network, if you add one under AI Services.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -547,7 +756,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinder;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sienta01.MoneyFinder;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -599,8 +808,32 @@
 			};
 			name = Release;
 		};
-        QA000000000000000000000D = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinderUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MoneyFinder; }; name = Debug; };
-        QA000000000000000000000E = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinderUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MoneyFinder; }; name = Release; };
+		QA000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinderUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MoneyFinder;
+			};
+			name = Debug;
+		};
+		QA000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.MoneyFinderUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MoneyFinder;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -631,7 +864,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-        QA000000000000000000000F = {isa = XCConfigurationList; buildConfigurations = (QA000000000000000000000D, QA000000000000000000000E,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		QA000000000000000000000F /* Build configuration list for PBXNativeTarget "MoneyFinderUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				QA000000000000000000000D /* Debug */,
+				QA000000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;

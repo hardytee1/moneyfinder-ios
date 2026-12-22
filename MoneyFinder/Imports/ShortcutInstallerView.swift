@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Apple's shared-shortcut page opens the complete workflow in Shortcuts for confirmation.
 enum CaptureShortcut {
-    static let installationURL = URL(string: "https://www.icloud.com/shortcuts/6f7d66c637fa4709a4bf664d447fcd75")!
+    static let installationURL = URL(string: "https://www.icloud.com/shortcuts/a4aa90e7a46c41c08c73f8e4c41e4473")!
 }
 
 struct AddCaptureShortcutButton: View {
@@ -38,6 +38,7 @@ enum CapturePreferences {
     static let setupStepKey = "captureSetupStep"
     static let testStartedAtKey = "captureTestStartedAt"
     static let lastCaptureEventKey = "captureLastEvent"
+    static let pendingImportKey = "pendingScreenshotImport"
 
     static var defaults: UserDefaults {
 #if DEBUG
@@ -55,12 +56,6 @@ enum CapturePreferences {
 #endif
         return !defaults.bool(forKey: setupSeenKey)
     }
-}
-
-@MainActor
-enum CapturePresentation {
-    static var setupCount = 0
-    static var reviewCount = 0
 }
 
 struct CaptureOnboardingView: View {
@@ -83,7 +78,8 @@ struct CaptureOnboardingView: View {
                         case 0:
                             Text("Track spending with a tap").font(.largeTitle.bold())
                             Text("After paying, show the receipt or payment confirmation and double-tap the back of your iPhone. Capture Spending sends a screenshot to MoneyFinder.")
-                            Text("Your screenshots are interpreted on your phone. You can also add spending manually or import an image.")
+                            Text(AIRouter.disclosure + " You can also add spending manually or import an image.")
+                                .accessibilityIdentifier("captureDisclosure")
                         case 1:
                             Text("Choose how captures are saved").font(.title.bold())
                             Toggle("Automatically save eligible captures", isOn: $autoSave)
@@ -134,20 +130,16 @@ struct CaptureOnboardingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled()
             .onAppear {
-                CapturePresentation.setupCount += 1
                 step = min(max(step, 0), 4)
                 if step == 4, CapturePreferences.defaults.object(forKey: CapturePreferences.testStartedAtKey) == nil {
                     CapturePreferences.defaults.set(Date.now, forKey: CapturePreferences.testStartedAtKey)
                 }
                 refreshTest()
             }
-            .onDisappear {
-                CapturePresentation.setupCount = max(0, CapturePresentation.setupCount - 1)
-                NotificationCenter.default.post(name: .init("MoneyFinderSetupDismissed"), object: nil)
-            }
             .onChange(of: scenePhase) { _, phase in if phase == .active { refreshTest() } }
-            .onReceive(NotificationCenter.default.publisher(for: .init("MoneyFinderScreenshotReceived"))) { _ in refreshTest() }
+            .onReceive(NotificationCenter.default.publisher(for: .captureReceived)) { _ in refreshTest() }
         }
+        .holdsIncomingCaptures()
     }
 
     private var nextTitle: String { step < 4 ? "Next" : (hasTestedCapture ? "Finish" : "Set up later") }

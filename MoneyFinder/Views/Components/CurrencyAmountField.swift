@@ -2,14 +2,20 @@ import SwiftUI
 import UIKit
 
 /// A native text field that adds grouping without moving the insertion point.
+/// It has no keyboard toolbar: forms keep their only Save and Cancel in the navigation bar.
 struct CurrencyAmountField: UIViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     let currency: CurrencyProfile
     var textStyle: UIFont.TextStyle = .body
     var alignment: NSTextAlignment = .natural
+    var accessibilityName: String?
+    var identifier = "amountField"
+    /// Return on a hardware keyboard.
     let canSave: Bool
     let onSave: () -> Void
+
+    private var keyboardType: UIKeyboardType { currency.fractionDigits == 0 ? .numberPad : .decimalPad }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -25,14 +31,12 @@ struct CurrencyAmountField: UIViewRepresentable {
         field.autocorrectionType = .no
         field.spellCheckingType = .no
         field.smartInsertDeleteType = .no
-        field.keyboardType = currency.fractionDigits == 0 ? .numberPad : .decimalPad
-        field.accessibilityLabel = "Amount in \(currency.code)"
-        field.accessibilityIdentifier = "amountField"
+        field.keyboardType = keyboardType
+        field.accessibilityIdentifier = identifier
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.addTarget(
             context.coordinator, action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged)
-        field.inputAccessoryView = context.coordinator.toolbar
         context.coordinator.field = field
         return field
     }
@@ -47,7 +51,12 @@ struct CurrencyAmountField: UIViewRepresentable {
             field.undoManager?.removeAllActions(withTarget: context.coordinator)
             field.text = text
         }
-        context.coordinator.saveButton.isEnabled = canSave
+        field.accessibilityLabel = accessibilityName ?? "Amount in \(currency.code)"
+        // Choosing another account can change the currency, and with it whether decimals are needed.
+        if field.keyboardType != keyboardType {
+            field.keyboardType = keyboardType
+            field.reloadInputViews()
+        }
         if isFocused, !field.isFirstResponder, field.window != nil {
             field.becomeFirstResponder()
         } else if !isFocused, field.isFirstResponder {
@@ -64,23 +73,6 @@ struct CurrencyAmountField: UIViewRepresentable {
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: CurrencyAmountField
         weak var field: UITextField?
-
-        lazy var saveButton: UIBarButtonItem = {
-            let item = UIBarButtonItem(
-                title: "Save", style: .done, target: self, action: #selector(save))
-            item.accessibilityIdentifier = "keyboardSaveExpense"
-            return item
-        }()
-
-        lazy var toolbar: UIToolbar = {
-            let toolbar = UIToolbar()
-            let done = UIBarButtonItem(
-                title: "Done", style: .plain, target: self, action: #selector(done))
-            done.accessibilityIdentifier = "keyboardDone"
-            toolbar.items = [done, .flexibleSpace(), saveButton]
-            toolbar.sizeToFit()
-            return toolbar
-        }()
 
         init(_ parent: CurrencyAmountField) { self.parent = parent }
 
@@ -149,16 +141,6 @@ struct CurrencyAmountField: UIViewRepresentable {
             let formatted = CurrencyAmount.formattedInput(textField.text ?? "")
             if textField.text != formatted { textField.text = formatted }
             parent.text = formatted
-        }
-
-        @objc private func done() {
-            field?.resignFirstResponder()
-            parent.isFocused = false
-        }
-
-        @objc private func save() {
-            guard parent.canSave else { return }
-            parent.onSave()
         }
     }
 }
